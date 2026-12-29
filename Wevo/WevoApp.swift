@@ -213,6 +213,7 @@ struct WevoApp: App {
 
         } catch {
             Logger.app.error("Error preparing import: \(error, privacy: .public)")
+            importError = error.localizedDescription
             cleanup()
         }
     }
@@ -247,6 +248,7 @@ struct WevoApp: App {
             showContactImportSheet = true
         } catch {
             Logger.app.error("Error preparing contact import: \(error, privacy: .public)")
+            importError = error.localizedDescription
             cleanupContactImport()
         }
     }
