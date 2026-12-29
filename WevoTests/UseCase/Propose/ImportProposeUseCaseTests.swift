@@ -564,4 +564,14 @@ struct ImportProposeUseCaseTests {
         #expect(ImportFileError.newerVersion.localizedDescription.contains("update the app"))
         #expect(!ImportFileError.unreadable.localizedDescription.contains("update"))
     }
+
+    @Test(arguments: [
+        ImportProposeUseCaseError.failedToSave,
+        .invalidSignature,
+        .contentHashMismatch,
+        .conflictingProposeIdentity
+    ])
+    func testEveryImportFailureHasItsOwnMessage(error: ImportProposeUseCaseError) {
+        #expect(error.errorDescription?.isEmpty == false)
+    }
 }

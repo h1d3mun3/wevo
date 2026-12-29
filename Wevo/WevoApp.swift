@@ -70,6 +70,9 @@ struct WevoApp: App {
     @State private var pendingIdentityExport: IdentityEncryptedExport?
     @State private var showIdentityImportSheet = false
     @State private var importError: String?
+    /// A failure raised while the Space selector is up, shown once that sheet has gone:
+    /// SwiftUI can drop an alert presented while a sheet is dismissing.
+    @State private var errorAfterSpaceSelector: String?
 
     @State private var importedContactURL: URL?
     @State private var showContactImportAlert = false
@@ -91,7 +94,10 @@ struct WevoApp: App {
                     cleanupTemporaryFiles()
                     await refreshSpacePeers()
                 }
-                .sheet(isPresented: $showSpaceSelector) {
+                .sheet(isPresented: $showSpaceSelector, onDismiss: {
+                    importError = errorAfterSpaceSelector
+                    errorAfterSpaceSelector = nil
+                }) {
                     if let proposeData = importedProposeData {
                         SpaceSelectorView(
                             propose: proposeData.propose,
@@ -271,6 +277,7 @@ struct WevoApp: App {
             Logger.app.info("Propose imported successfully to space: \(space.name, privacy: .private)")
         } catch {
             Logger.app.error("Error importing propose: \(error, privacy: .public)")
+            errorAfterSpaceSelector = error.localizedDescription
         }
     }
     

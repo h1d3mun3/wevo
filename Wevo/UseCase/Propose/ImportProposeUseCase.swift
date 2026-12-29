@@ -6,7 +6,7 @@
 import Foundation
 import os
 
-enum ImportProposeUseCaseError: Error {
+enum ImportProposeUseCaseError: Error, LocalizedError {
     case failedToSave
     case invalidSignature
     /// The imported file's plaintext `message` does not hash to its `payloadHash`. Every signature
@@ -20,6 +20,19 @@ enum ImportProposeUseCaseError: Error {
     /// identity (creator key, counterparty key, or content hash) — i.e. it is not the same
     /// agreement. Merging it would graft the file's signatures onto the local participants.
     case conflictingProposeIdentity
+
+    var errorDescription: String? {
+        switch self {
+        case .failedToSave:
+            return "The Propose could not be saved. Please try again."
+        case .invalidSignature:
+            return "A signature in this file could not be verified, so the Propose was not imported."
+        case .contentHashMismatch:
+            return "The message in this file does not match what was signed, so the Propose was not imported."
+        case .conflictingProposeIdentity:
+            return "This file does not match the existing Propose with the same ID, so it was not imported."
+        }
+    }
 }
 
 protocol ImportProposeUseCase {
