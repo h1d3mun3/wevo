@@ -4,10 +4,27 @@
 //
 
 import Foundation
+import os
 
+/// Why a `.wevo-*` document could not be read. Only `newerVersion` asks the user to update: a broken
+/// file must not send them looking for an update that would not help.
 enum ImportFileError: Error, LocalizedError {
     case tooLarge
-    var errorDescription: String? { "The file is too large to import." }
+    /// The file declares a format version newer than this build supports.
+    case newerVersion
+    /// Broken, or not a format this build recognizes.
+    case unreadable
+
+    var errorDescription: String? {
+        switch self {
+        case .tooLarge:
+            return "The file is too large to import."
+        case .newerVersion:
+            return "This file was created by a newer version of Wevo. Please update the app to import it."
+        case .unreadable:
+            return "This file cannot be read. It is broken or not a supported format."
+        }
+    }
 }
 
 /// Reads a to-be-imported `.wevo-*` document into memory with an upper size bound, so a malicious
@@ -16,7 +33,39 @@ func readImportData(from url: URL, maxBytes: Int = 1_048_576) throws -> Data {
     if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > maxBytes {
         throw ImportFileError.tooLarge
     }
-    let data = try Data(contentsOf: url)
+    let data: Data
+    do {
+        data = try Data(contentsOf: url)
+    } catch {
+        Logger.app.error("Could not read the file to import: \(error, privacy: .private)")
+        throw ImportFileError.unreadable
+    }
     guard data.count <= maxBytes else { throw ImportFileError.tooLarge }
     return data
+}
+
+/// Only the file's version, so it can be read even when the rest of the file cannot be decoded.
+private struct ImportVersionHeader: Decodable {
+    let version: Int
+}
+
+/// Decodes a versioned `.wevo-*` document, checking `version` before anything else: a newer format
+/// may not fit today's structure, and must still be reported as newer rather than as broken.
+func decodeImportData<T: Decodable>(
+    _ type: T.Type,
+    from data: Data,
+    supportedVersion: Int,
+    decoder: JSONDecoder
+) throws -> T {
+    do {
+        let version = try JSONDecoder().decode(ImportVersionHeader.self, from: data).version
+        if version > supportedVersion { throw ImportFileError.newerVersion }
+        guard version == supportedVersion else { throw ImportFileError.unreadable }
+        return try decoder.decode(type, from: data)
+    } catch let error as ImportFileError {
+        throw error
+    } catch {
+        Logger.app.error("Could not decode the file to import: \(error, privacy: .private)")
+        throw ImportFileError.unreadable
+    }
 }

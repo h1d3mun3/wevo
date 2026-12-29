@@ -469,4 +469,28 @@ struct ImportProposeUseCaseTests {
             )
         }
     }
+
+    // MARK: - readFromFile version check
+
+    private func writeTemp(_ json: String) throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("version-\(UUID().uuidString).wevo-propose")
+        try Data(json.utf8).write(to: url)
+        return url
+    }
+
+    @Test func testReadFromFileRejectsMissingFileAsUnreadable() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("missing-\(UUID()).wevo-propose")
+
+        #expect(throws: ImportFileError.unreadable) {
+            _ = try makeUseCase().readFromFile(url: url)
+        }
+    }
+
+    // MARK: - Messages
+
+    @Test func testOnlyNewerVersionMessageAsksToUpdate() {
+        #expect(ImportFileError.newerVersion.localizedDescription.contains("update the app"))
+        #expect(!ImportFileError.unreadable.localizedDescription.contains("update"))
+    }
 }
