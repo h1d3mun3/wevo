@@ -20,7 +20,7 @@ enum ImportFileError: Error, LocalizedError {
         case .tooLarge:
             return "The file is too large to import."
         case .newerVersion:
-            return "This file was created by a newer version of Wevo. Please update the app to import it."
+            return "This file was created by a newer version of Wevo. Please update the app, then open the file again. If you no longer have it, get it again from the sender or the device that exported it."
         case .unreadable:
             return "This file cannot be read. It is broken or not a supported format."
         }

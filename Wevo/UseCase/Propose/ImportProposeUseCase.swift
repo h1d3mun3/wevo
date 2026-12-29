@@ -24,7 +24,7 @@ enum ImportProposeUseCaseError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .failedToSave:
-            return "The Propose could not be saved. Please try again."
+            return "The Propose could not be saved. Please open the file again. If you no longer have it, ask the sender to send it again."
         case .invalidSignature:
             return "A signature in this file could not be verified, so the Propose was not imported."
         case .contentHashMismatch:
