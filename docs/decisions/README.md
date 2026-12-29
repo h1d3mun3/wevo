@@ -20,6 +20,7 @@ title.
 | [0005](0005-signature-scheme-version-must-be-signed.md) | The Signature Scheme Version Must Be Covered by the Signature (v2+) | Accepted |
 | [0006](0006-default-actor-isolation-app-target-only.md) | `MainActor` Default Isolation Is Set on the App Target Only, Not on Test Targets | Superseded by 0007 |
 | [0007](0007-mainactor-default-isolation-now-covers-wevotests.md) | `MainActor` Default Isolation Now Covers `WevoTests` Too | Accepted |
+| [0008](0008-signature-suites-and-post-quantum-migration.md) | Signature Suites and Post-Quantum Migration | Proposed |
 
 ## Adding a new decision
 
