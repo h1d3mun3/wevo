@@ -69,7 +69,7 @@ struct WevoApp: App {
     @State private var showIdentityImportAlert = false
     @State private var pendingIdentityExport: IdentityEncryptedExport?
     @State private var showIdentityImportSheet = false
-    @State private var identityImportError: String?
+    @State private var importError: String?
 
     @State private var importedContactURL: URL?
     @State private var showContactImportAlert = false
@@ -152,10 +152,10 @@ struct WevoApp: App {
                 } message: {
                     Text("An Identity file has been received via AirDrop. Preview and import it?")
                 }
-                .alert("Import Failed", isPresented: .constant(identityImportError != nil)) {
-                    Button("OK", role: .cancel) { identityImportError = nil }
+                .alert("Import Failed", isPresented: .constant(importError != nil)) {
+                    Button("OK", role: .cancel) { importError = nil }
                 } message: {
-                    Text(identityImportError ?? "")
+                    Text(importError ?? "")
                 }
                 .alert("Contact Received", isPresented: $showContactImportAlert) {
                     Button("Preview") {
@@ -225,7 +225,7 @@ struct WevoApp: App {
             showIdentityImportSheet = true
         } catch {
             Logger.app.error("Error preparing identity import: \(error, privacy: .public)")
-            identityImportError = error.localizedDescription
+            importError = error.localizedDescription
             cleanupIdentityImport()
         }
     }
