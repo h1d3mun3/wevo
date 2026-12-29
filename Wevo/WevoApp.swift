@@ -95,8 +95,12 @@ struct WevoApp: App {
                     await refreshSpacePeers()
                 }
                 .sheet(isPresented: $showSpaceSelector, onDismiss: {
-                    importError = errorAfterSpaceSelector
-                    errorAfterSpaceSelector = nil
+                    // Only when one is held: the state is shared by every window, so assigning
+                    // nil would dismiss an alert that another import raised.
+                    if let error = errorAfterSpaceSelector {
+                        importError = error
+                        errorAfterSpaceSelector = nil
+                    }
                 }) {
                     if let proposeData = importedProposeData {
                         SpaceSelectorView(
