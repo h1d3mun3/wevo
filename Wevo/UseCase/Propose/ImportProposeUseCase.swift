@@ -28,6 +28,8 @@ protocol ImportProposeUseCase {
 }
 
 struct ImportProposeUseCaseImpl {
+    static let supportedVersion = 1
+
     let proposeRepository: ProposeRepository
     let keychainRepository: KeychainRepository
 
@@ -238,7 +240,9 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
             }
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot parse date: \(string)")
         }
-        return try decoder.decode(ProposeExportData.self, from: jsonData)
+        return try decodeImportData(
+            ProposeExportData.self, from: jsonData, supportedVersion: Self.supportedVersion, decoder: decoder
+        )
     }
 
     /// Returns true only if the signature is cryptographically valid. Any error (malformed data etc.) is treated as invalid.
