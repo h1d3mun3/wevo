@@ -203,6 +203,7 @@ struct WevoApp: App {
 
             guard !spaces.isEmpty else {
                 Logger.app.error("No spaces found. Cannot import propose.")
+                importError = "There is no Space to import this Propose into. Please create a Space first, then open the file again."
                 cleanup()
                 return
             }
