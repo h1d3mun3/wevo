@@ -210,7 +210,10 @@ struct ImportIdentityFromExportUseCaseTests {
         "{}",
         #"{"version": 0}"#,
         #"{"version": 1}"#,
-        #"{"version": 0, "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#
+        #"{"version": 0, "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#,
+        // Legacy fields plus a version key: not the old format, which has none.
+        #"{"version": null, "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#,
+        #"{"version": "bad", "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#
     ])
     func readFromFileRejectsBrokenFile(json: String) {
         #expect(throws: ImportFileError.unreadable) {

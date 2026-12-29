@@ -42,8 +42,18 @@ protocol ImportIdentityFromExportUseCase {
 struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
     let keychainRepository: KeychainRepository
 
+    /// Whether the file has a `version` key at all. A key holding `null` still counts: decoding it as
+    /// an optional would make it look absent.
     private struct VersionProbe: Decodable {
-        let version: Int?
+        let hasVersion: Bool
+
+        private enum CodingKeys: String, CodingKey {
+            case version
+        }
+
+        init(from decoder: Decoder) throws {
+            hasVersion = try decoder.container(keyedBy: CodingKeys.self).contains(.version)
+        }
     }
 
     func execute(exportData: IdentityEncryptedExport, passphrase: String, overwriteConfirmed: Bool) throws {
@@ -103,7 +113,7 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
         decoder.dateDecodingStrategy = .iso8601
 
         // The old plaintext format has no version. Give it a clear message of its own.
-        if let probe = try? decoder.decode(VersionProbe.self, from: data), probe.version == nil,
+        if let probe = try? decoder.decode(VersionProbe.self, from: data), !probe.hasVersion,
            (try? decoder.decode(IdentityPlainExport.self, from: data)) != nil {
             throw ImportIdentityFromExportUseCaseError.legacyPlaintextUnsupported
         }
