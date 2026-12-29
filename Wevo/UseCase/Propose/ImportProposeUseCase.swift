@@ -6,7 +6,7 @@
 import Foundation
 import os
 
-enum ImportProposeUseCaseError: Error {
+enum ImportProposeUseCaseError: Error, LocalizedError {
     case failedToSave
     case invalidSignature
     /// The imported file's plaintext `message` does not hash to its `payloadHash`. Every signature
@@ -20,6 +20,19 @@ enum ImportProposeUseCaseError: Error {
     /// identity (creator key, counterparty key, or content hash) — i.e. it is not the same
     /// agreement. Merging it would graft the file's signatures onto the local participants.
     case conflictingProposeIdentity
+
+    var errorDescription: String? {
+        switch self {
+        case .failedToSave:
+            return "The Propose could not be saved. Please open the file again. If you no longer have it, ask the sender to send it again."
+        case .invalidSignature:
+            return "A signature in this file could not be verified, so the Propose was not imported."
+        case .contentHashMismatch:
+            return "The message in this file does not match what was signed, so the Propose was not imported."
+        case .conflictingProposeIdentity:
+            return "This file does not match the existing Propose with the same ID, so it was not imported."
+        }
+    }
 }
 
 protocol ImportProposeUseCase {
@@ -28,6 +41,8 @@ protocol ImportProposeUseCase {
 }
 
 struct ImportProposeUseCaseImpl {
+    static let supportedVersion = 1
+
     let proposeRepository: ProposeRepository
     let keychainRepository: KeychainRepository
 
@@ -238,7 +253,9 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
             }
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot parse date: \(string)")
         }
-        return try decoder.decode(ProposeExportData.self, from: jsonData)
+        return try decodeImportData(
+            ProposeExportData.self, from: jsonData, supportedVersion: Self.supportedVersion, decoder: decoder
+        )
     }
 
     /// Returns true only if the signature is cryptographically valid. Any error (malformed data etc.) is treated as invalid.

@@ -181,8 +181,59 @@ struct ImportIdentityFromExportUseCaseTests {
         try encoder.encode(bad).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
 
-        #expect(throws: ImportIdentityFromExportUseCaseError.unsupportedFormat) {
+        #expect(throws: ImportFileError.unreadable) {
             _ = try ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository).readFromFile(url: url)
+        }
+    }
+
+    private func readJSON(_ json: String) throws -> IdentityEncryptedExport {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("raw-\(UUID()).wevo-identity")
+        try Data(json.utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        return try ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository).readFromFile(url: url)
+    }
+
+    @Test("readFromFile asks to update for a newer version, even if the rest cannot be decoded", arguments: [
+        #"{"version": 2}"#,
+        #"{"version": 2, "keys": [], "kdf": "new-kdf"}"#,
+        // Carries every legacy field, but declares a newer version.
+        #"{"version": 2, "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#
+    ])
+    func readFromFileAsksToUpdate(json: String) {
+        #expect(throws: ImportFileError.newerVersion) {
+            _ = try readJSON(json)
+        }
+    }
+
+    @Test("readFromFile reports a broken or lower-version file as unreadable", arguments: [
+        "not json",
+        "{}",
+        #"{"version": 0}"#,
+        #"{"version": 1}"#,
+        #"{"version": 0, "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#,
+        // Legacy fields plus a version key: not the old format, which has none.
+        #"{"version": null, "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#,
+        #"{"version": "bad", "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#
+    ])
+    func readFromFileRejectsBrokenFile(json: String) {
+        #expect(throws: ImportFileError.unreadable) {
+            _ = try readJSON(json)
+        }
+    }
+
+    @Test("readFromFile reports an unknown kdf at the supported version as unreadable")
+    func readFromFileRejectsUnknownKDF() throws {
+        let (valid, _) = try Self.makeEncryptedExport(passphrase: "pass1234abcd")
+        let unknown = IdentityEncryptedExport(
+            version: valid.version, id: valid.id, nickname: valid.nickname,
+            publicKey: valid.publicKey, exportedAt: valid.exportedAt, kdf: "unknown-kdf",
+            iterations: valid.iterations, salt: valid.salt, sealed: valid.sealed
+        )
+        let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601
+        let json = String(decoding: try encoder.encode(unknown), as: UTF8.self)
+
+        #expect(throws: ImportFileError.unreadable) {
+            _ = try readJSON(json)
         }
     }
 }

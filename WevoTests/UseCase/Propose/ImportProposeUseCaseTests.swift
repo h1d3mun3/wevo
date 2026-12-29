@@ -469,4 +469,109 @@ struct ImportProposeUseCaseTests {
             )
         }
     }
+
+    // MARK: - readFromFile version check
+
+    private func writeTemp(_ json: String) throws -> URL {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("version-\(UUID().uuidString).wevo-propose")
+        try Data(json.utf8).write(to: url)
+        return url
+    }
+
+    /// A file in today's format, with only the version chosen by the caller.
+    private func writeExport(version: Int) throws -> URL {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(
+            ProposeExportData(
+                version: version,
+                propose: makePropose(),
+                spaceID: UUID(),
+                spaceName: "Space",
+                exportedAt: Date()
+            )
+        )
+        return try writeTemp(String(decoding: data, as: UTF8.self))
+    }
+
+    @Test func testReadFromFileAcceptsSupportedVersion() throws {
+        let url = try writeExport(version: 1)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        #expect(try makeUseCase().readFromFile(url: url).version == 1)
+    }
+
+    @Test(arguments: [2, 999])
+    func testReadFromFileAsksToUpdateForNewerVersion(version: Int) throws {
+        let url = try writeExport(version: version)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        #expect(throws: ImportFileError.newerVersion) {
+            _ = try makeUseCase().readFromFile(url: url)
+        }
+    }
+
+    /// A newer format need not fit today's structure; it must still be reported as newer.
+    @Test(arguments: [
+        // Every other field is gone.
+        #"{"version": 2}"#,
+        // Fields changed type, and required ones are missing.
+        #"{"version": 2, "propose": "opaque", "spaceId": 42, "exportedAt": 1789624800}"#,
+        // Unknown fields and values.
+        #"{"version": 3, "suite": "unknown-suite", "propose": {"signatures": []}}"#
+    ])
+    func testReadFromFileAsksToUpdateForUndecodableNewerFormat(json: String) throws {
+        let url = try writeTemp(json)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        #expect(throws: ImportFileError.newerVersion) {
+            _ = try makeUseCase().readFromFile(url: url)
+        }
+    }
+
+    @Test(arguments: [0, -1])
+    func testReadFromFileRejectsLowerVersionAsUnreadable(version: Int) throws {
+        let url = try writeExport(version: version)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        #expect(throws: ImportFileError.unreadable) {
+            _ = try makeUseCase().readFromFile(url: url)
+        }
+    }
+
+    @Test(arguments: ["not json", "", "[]", "{}", #"{"version": "2"}"#, #"{"version": 1}"#])
+    func testReadFromFileRejectsBrokenFileAsUnreadable(json: String) throws {
+        let url = try writeTemp(json)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        #expect(throws: ImportFileError.unreadable) {
+            _ = try makeUseCase().readFromFile(url: url)
+        }
+    }
+
+    @Test func testReadFromFileRejectsMissingFileAsUnreadable() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("missing-\(UUID()).wevo-propose")
+
+        #expect(throws: ImportFileError.unreadable) {
+            _ = try makeUseCase().readFromFile(url: url)
+        }
+    }
+
+    // MARK: - Messages
+
+    @Test func testOnlyNewerVersionMessageAsksToUpdate() {
+        #expect(ImportFileError.newerVersion.localizedDescription.contains("update the app"))
+        #expect(!ImportFileError.unreadable.localizedDescription.contains("update"))
+    }
+
+    @Test(arguments: [
+        ImportProposeUseCaseError.failedToSave,
+        .invalidSignature,
+        .contentHashMismatch,
+        .conflictingProposeIdentity
+    ])
+    func testEveryImportFailureHasItsOwnMessage(error: ImportProposeUseCaseError) {
+        #expect(error.errorDescription?.isEmpty == false)
+    }
 }

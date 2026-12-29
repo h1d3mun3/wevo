@@ -69,7 +69,10 @@ struct WevoApp: App {
     @State private var showIdentityImportAlert = false
     @State private var pendingIdentityExport: IdentityEncryptedExport?
     @State private var showIdentityImportSheet = false
-    @State private var identityImportError: String?
+    @State private var importError: String?
+    /// A failure raised while the Space selector is up, shown once that sheet has gone:
+    /// SwiftUI can drop an alert presented while a sheet is dismissing.
+    @State private var errorAfterSpaceSelector: String?
 
     @State private var importedContactURL: URL?
     @State private var showContactImportAlert = false
@@ -91,7 +94,14 @@ struct WevoApp: App {
                     cleanupTemporaryFiles()
                     await refreshSpacePeers()
                 }
-                .sheet(isPresented: $showSpaceSelector) {
+                .sheet(isPresented: $showSpaceSelector, onDismiss: {
+                    // Only when one is held: the state is shared by every window, so assigning
+                    // nil would dismiss an alert that another import raised.
+                    if let error = errorAfterSpaceSelector {
+                        importError = error
+                        errorAfterSpaceSelector = nil
+                    }
+                }) {
                     if let proposeData = importedProposeData {
                         SpaceSelectorView(
                             propose: proposeData.propose,
@@ -152,10 +162,10 @@ struct WevoApp: App {
                 } message: {
                     Text("An Identity file has been received via AirDrop. Preview and import it?")
                 }
-                .alert("Import Failed", isPresented: .constant(identityImportError != nil)) {
-                    Button("OK", role: .cancel) { identityImportError = nil }
+                .alert("Import Failed", isPresented: .constant(importError != nil)) {
+                    Button("OK", role: .cancel) { importError = nil }
                 } message: {
-                    Text(identityImportError ?? "")
+                    Text(importError ?? "")
                 }
                 .alert("Contact Received", isPresented: $showContactImportAlert) {
                     Button("Preview") {
@@ -203,6 +213,7 @@ struct WevoApp: App {
 
             guard !spaces.isEmpty else {
                 Logger.app.error("No spaces found. Cannot import propose.")
+                importError = "There is no Space to import this Propose into. Please create a Space first, then open the file again. If you no longer have it, ask the sender to send it again."
                 cleanup()
                 return
             }
@@ -213,6 +224,7 @@ struct WevoApp: App {
 
         } catch {
             Logger.app.error("Error preparing import: \(error, privacy: .public)")
+            importError = error.localizedDescription
             cleanup()
         }
     }
@@ -225,7 +237,7 @@ struct WevoApp: App {
             showIdentityImportSheet = true
         } catch {
             Logger.app.error("Error preparing identity import: \(error, privacy: .public)")
-            identityImportError = error.localizedDescription
+            importError = error.localizedDescription
             cleanupIdentityImport()
         }
     }
@@ -247,6 +259,7 @@ struct WevoApp: App {
             showContactImportSheet = true
         } catch {
             Logger.app.error("Error preparing contact import: \(error, privacy: .public)")
+            importError = error.localizedDescription
             cleanupContactImport()
         }
     }
@@ -268,6 +281,7 @@ struct WevoApp: App {
             Logger.app.info("Propose imported successfully to space: \(space.name, privacy: .private)")
         } catch {
             Logger.app.error("Error importing propose: \(error, privacy: .public)")
+            errorAfterSpaceSelector = error.localizedDescription
         }
     }
     

@@ -12,7 +12,6 @@ enum ImportIdentityFromExportUseCaseError: Error, LocalizedError {
     case invalidPrivateKeyEncoding
     case invalidPrivateKeyFormat
     case identityAlreadyExists
-    case unsupportedFormat
     case legacyPlaintextUnsupported
     case decryptionFailed
     case publicKeyMismatch
@@ -25,8 +24,6 @@ enum ImportIdentityFromExportUseCaseError: Error, LocalizedError {
             return "Invalid private key format. Not a valid P256 key."
         case .identityAlreadyExists:
             return "An identity with this ID already exists on this device."
-        case .unsupportedFormat:
-            return "Unrecognized or unsupported .wevo-identity format."
         case .legacyPlaintextUnsupported:
             return "This is an old, unencrypted identity export and can no longer be imported. Please re-export it from an updated version of the app."
         case .decryptionFailed:
@@ -44,6 +41,20 @@ protocol ImportIdentityFromExportUseCase {
 
 struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
     let keychainRepository: KeychainRepository
+
+    /// Whether the file has a `version` key at all. A key holding `null` still counts: decoding it as
+    /// an optional would make it look absent.
+    private struct VersionProbe: Decodable {
+        let hasVersion: Bool
+
+        private enum CodingKeys: String, CodingKey {
+            case version
+        }
+
+        init(from decoder: Decoder) throws {
+            hasVersion = try decoder.container(keyedBy: CodingKeys.self).contains(.version)
+        }
+    }
 
     func execute(exportData: IdentityEncryptedExport, passphrase: String, overwriteConfirmed: Bool) throws {
         // Decode the encrypted envelope's fields.
@@ -101,20 +112,24 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
 
-        if let export = try? decoder.decode(IdentityEncryptedExport.self, from: data),
-           export.version == IdentityEncryptedExport.currentVersion,
-           export.kdf == IdentityEncryptedExport.kdfName {
-            // Bound the untrusted iteration count: prevents a UInt32 overflow trap (crash) and an
-            // abusively slow PBKDF2 (CPU/UI DoS) when deriving the key below.
-            guard (IdentityExportCrypto.minIterations...IdentityExportCrypto.maxIterations).contains(export.iterations) else {
-                throw ImportIdentityFromExportUseCaseError.unsupportedFormat
-            }
-            return export
-        }
-        // Give a clear message for the old plaintext format instead of a generic decode error.
-        if (try? decoder.decode(IdentityPlainExport.self, from: data)) != nil {
+        // The old plaintext format has no version. Give it a clear message of its own.
+        if let probe = try? decoder.decode(VersionProbe.self, from: data), !probe.hasVersion,
+           (try? decoder.decode(IdentityPlainExport.self, from: data)) != nil {
             throw ImportIdentityFromExportUseCaseError.legacyPlaintextUnsupported
         }
-        throw ImportIdentityFromExportUseCaseError.unsupportedFormat
+
+        let export = try decodeImportData(
+            IdentityEncryptedExport.self,
+            from: data,
+            supportedVersion: IdentityEncryptedExport.currentVersion,
+            decoder: decoder
+        )
+        // Bound the untrusted iteration count: prevents a UInt32 overflow trap (crash) and an
+        // abusively slow PBKDF2 (CPU/UI DoS) when deriving the key below.
+        guard export.kdf == IdentityEncryptedExport.kdfName,
+              (IdentityExportCrypto.minIterations...IdentityExportCrypto.maxIterations).contains(export.iterations) else {
+            throw ImportFileError.unreadable
+        }
+        return export
     }
 }
