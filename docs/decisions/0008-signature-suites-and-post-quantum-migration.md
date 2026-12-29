@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed — 2026-12-29
+Accepted — 2026-12-29
 
 ## Context
 
@@ -97,7 +97,7 @@ unrelated GitHub repositories (identical SHA-256
 `8c42035b948301b197d431de8b3f40019bdaa3bb40150dc523306923948f34cf`), because
 rfc-editor.org could not be resolved. It has not been compared with the official copy,
 which still could not be reached when that record was accepted. This record did not repeat
-the check.
+the check and is accepted without that comparison.
 
 ### Private keys
 
