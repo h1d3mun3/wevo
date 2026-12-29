@@ -102,18 +102,18 @@ struct ImportContactFromExportUseCaseTests {
         defer { try? FileManager.default.removeItem(at: url) }
         let useCase = ImportContactFromExportUseCaseImpl(contactRepository: MockContactRepository())
 
-        #expect(throws: ImportContactFromExportUseCaseError.invalidPublicKey) {
+        #expect(throws: ImportFileError.unreadable) {
             _ = try useCase.readFromFile(url: url)
         }
     }
 
-    @Test func testReadFromFileRejectsUnsupportedVersion() throws {
+    @Test func testReadFromFileAsksToUpdateForNewerVersion() throws {
         let jwk = P256.Signing.PrivateKey().publicKey.jwkString
         let url = try writeTemp(ContactExportData(version: 999, publicKey: jwk, exportedAt: .now))
         defer { try? FileManager.default.removeItem(at: url) }
         let useCase = ImportContactFromExportUseCaseImpl(contactRepository: MockContactRepository())
 
-        #expect(throws: ImportContactFromExportUseCaseError.unsupportedVersion) {
+        #expect(throws: ImportFileError.newerVersion) {
             _ = try useCase.readFromFile(url: url)
         }
     }
@@ -126,5 +126,33 @@ struct ImportContactFromExportUseCaseTests {
 
         let read = try useCase.readFromFile(url: url)
         #expect(read.publicKey == jwk)
+    }
+
+    @Test(arguments: [
+        "not json",
+        #"{"publicKey": "key"}"#,
+        #"{"version": 0}"#,
+        #"{"version": 1}"#
+    ])
+    func testReadFromFileRejectsBrokenFileAsUnreadable(json: String) throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("contact-\(UUID()).wevo-contact")
+        try Data(json.utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let useCase = ImportContactFromExportUseCaseImpl(contactRepository: MockContactRepository())
+
+        #expect(throws: ImportFileError.unreadable) {
+            _ = try useCase.readFromFile(url: url)
+        }
+    }
+
+    @Test func testReadFromFileAsksToUpdateForUndecodableNewerFormat() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("contact-\(UUID()).wevo-contact")
+        try Data(#"{"version": 2, "keys": []}"#.utf8).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let useCase = ImportContactFromExportUseCaseImpl(contactRepository: MockContactRepository())
+
+        #expect(throws: ImportFileError.newerVersion) {
+            _ = try useCase.readFromFile(url: url)
+        }
     }
 }

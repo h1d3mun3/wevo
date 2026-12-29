@@ -8,18 +8,6 @@
 import Foundation
 import CryptoKit
 
-enum ImportContactFromExportUseCaseError: Error, LocalizedError {
-    case unsupportedVersion
-    case invalidPublicKey
-
-    var errorDescription: String? {
-        switch self {
-        case .unsupportedVersion: return "Unsupported contact file version."
-        case .invalidPublicKey: return "The contact file does not contain a valid P-256 public key."
-        }
-    }
-}
-
 protocol ImportContactFromExportUseCase {
     func readFromFile(url: URL) throws -> ContactExportData
     func execute(exportData: ContactExportData, nickname: String) throws
@@ -34,13 +22,12 @@ struct ImportContactFromExportUseCaseImpl: ImportContactFromExportUseCase {
         let data = try readImportData(from: url)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let export = try decoder.decode(ContactExportData.self, from: data)
+        let export = try decodeImportData(
+            ContactExportData.self, from: data, supportedVersion: Self.supportedVersion, decoder: decoder
+        )
         // Validate the untrusted file before it can be stored.
-        guard export.version == Self.supportedVersion else {
-            throw ImportContactFromExportUseCaseError.unsupportedVersion
-        }
         guard P256.Signing.PublicKey.fromJWKString(export.publicKey) != nil else {
-            throw ImportContactFromExportUseCaseError.invalidPublicKey
+            throw ImportFileError.unreadable
         }
         return export
     }
