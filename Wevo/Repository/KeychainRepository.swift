@@ -506,7 +506,7 @@ extension P256.Signing.PublicKey {
     }
 }
 
-extension Data {
+nonisolated extension Data {
     /// Base64URL encoding ('+' → '-', '/' → '_', no padding)
     func base64URLEncodedString() -> String {
         base64EncodedString()

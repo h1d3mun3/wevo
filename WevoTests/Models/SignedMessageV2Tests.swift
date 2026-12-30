@@ -1,0 +1,119 @@
+//
+//  SignedMessageV2Tests.swift
+//  WevoTests
+//
+
+import CryptoKit
+import Foundation
+import Testing
+@testable import Wevo
+
+/// Checks the v2 messages against the vectors shared with wevo-space. The layout is permanent once
+/// released, so from then on a failure here means the code is wrong, not the vectors.
+struct SignedMessageV2Tests {
+    private let vectors = SignedMessageV2Vectors.shared
+
+    private func isValid(_ signature: String, for message: Data, publicKey: String) throws -> Bool {
+        let key = try MLDSA65.PublicKey(rawRepresentation: SignedMessageV2.rawPublicKey(fromJWK: publicKey))
+        return key.isValidSignature(try #require(Data(base64Encoded: signature)), for: message)
+    }
+
+    /// If this fails, copy the new file to wevo-space too.
+    @Test func testVectorFileIsPinned() {
+        #expect(Data(SHA256.hash(data: SignedMessageV2Vectors.fileData)).hexString
+            == "4677f7f67914fec2dd26db73d175ea9177e5b8c37bcc11f8e0e6393ce38d32b5")
+    }
+
+    // MARK: - Accepted vectors
+
+    @Test func testVectorKeysComeFromTheirSeeds() throws {
+        #expect(vectors.keys.count == 4)
+        for key in vectors.keys {
+            let seed = Data(repeating: try #require(UInt8(key.seed.prefix(2), radix: 16)), count: 32)
+            try #require(seed.hexString == key.seed)
+            let privateKey = try MLDSA65.PrivateKey(seedRepresentation: seed, publicKey: nil)
+            #expect(try SignedMessageV2.rawPublicKey(fromJWK: key.publicKey) == privateKey.publicKey.rawRepresentation)
+        }
+    }
+
+    @Test func testProposedMatchesVectors() throws {
+        #expect(vectors.proposes.map(\.counterpartyPublicKeys.count) == [1, 3])
+        for vector in vectors.proposes {
+            let message = try vector.signedMessage()
+            #expect(message.hexString == vector.message)
+            #expect(SignedMessageV2.proposalHash(ofProposed: message).hexString == vector.proposalHash)
+            #expect(try isValid(vector.signature, for: message, publicKey: vector.creatorPublicKey))
+        }
+    }
+
+    @Test func testOperationsMatchVectors() throws {
+        #expect(Set(vectors.transitions.map(\.operation)) == ["signed", "honored", "parted", "dissolved"])
+        for vector in vectors.transitions {
+            let propose = try #require(vectors.proposes.first { $0.name == vector.propose })
+            let message = try vector.signedMessage(for: propose)
+            #expect(message.hexString == vector.message)
+            #expect(try isValid(vector.signature, for: message, publicKey: vector.signerPublicKey))
+        }
+    }
+
+    /// The three counterparties only test the sorting if every likely wrong order differs.
+    @Test func testVectorCounterpartiesTellOrdersApart() throws {
+        let sent = vectors.proposes[1].counterpartyPublicKeys
+        let raw = try sent.sorted {
+            try SignedMessageV2.rawPublicKey(fromJWK: $0).lexicographicallyPrecedes(SignedMessageV2.rawPublicKey(fromJWK: $1))
+        }
+        let signedBytes = try sent.sorted {
+            try SignedMessageV2.rawPublicKey(fromJWK: $0).map { Int8(bitPattern: $0) }
+                .lexicographicallyPrecedes(SignedMessageV2.rawPublicKey(fromJWK: $1).map { Int8(bitPattern: $0) })
+        }
+        #expect(Set([sent, raw, sent.sorted(), signedBytes]).count == 4)
+    }
+
+    // MARK: - Limits not in the vectors
+
+    @Test(arguments: [(64, true), (65, false)])
+    func testCounterpartyLimit(count: Int, accepted: Bool) {
+        var propose = vectors.proposes[0]
+        propose.counterpartyPublicKeys = (1...count).map {
+            let raw = Data(repeating: UInt8($0), count: 1952)
+            return #"{"alg":"ML-DSA-65","kty":"AKP","pub":"\#(raw.base64URLEncodedString())"}"#
+        }
+        #expect(((try? propose.signedMessage()) != nil) == accepted)
+    }
+
+    @Test func testRejectsProposalHashOfAnotherLength() {
+        #expect(throws: SignedMessageV2.InvalidInput.proposalHash) {
+            try SignedMessageV2.operation(
+                .signed, proposeID: UUID(), proposalHash: Data(count: 31),
+                signerPublicKey: vectors.keys[0].publicKey, timestamp: "2026-12-30T00:00:00.000Z"
+            )
+        }
+    }
+
+    // MARK: - createdAt as a Date
+
+    /// Every millisecond must survive string -> Date -> string, or a valid v2 record is rejected.
+    @Test(arguments: [
+        "1970-01-01T00:00:00", "2026-12-29T09:08:07", "2028-02-29T23:59:59", "2100-12-31T23:59:59", "9999-12-31T23:59:59"
+    ])
+    func testEveryMillisecondRoundTrips(second: String) {
+        let failed = (0..<1000)
+            .map { second + String(format: ".%03dZ", $0) }
+            .filter { !SignedMessageV2.isValidTimestamp($0) }
+        #expect(failed == [])
+    }
+
+    /// `Date()` is finer than a millisecond. What the creator signs must be what others get back
+    /// from the string it sent.
+    @Test func testDateFinerThanMillisecondRendersTheSameAfterParsing() {
+        for step in 0..<10_000 {
+            let date = Date(timeIntervalSince1970: 1_798_535_287 + Double(step) * 0.000_137)
+            #expect(SignedMessageV2.isValidTimestamp(ProposeAPIClient.iso8601String(from: date)))
+        }
+    }
+
+    @Test(arguments: ["10000-01-01T00:00:00.000Z", " 2026-12-29T09:08:07.006Z", "2026-12-29T09:08:07.006Zx", ""])
+    func testRejectsTimesTheParserTolerates(string: String) {
+        #expect(!SignedMessageV2.isValidTimestamp(string))
+    }
+}
