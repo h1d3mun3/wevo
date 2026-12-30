@@ -240,4 +240,139 @@ struct SpaceMigrationPlanTests {
             #expect(spaces.first { $0.name == "Nothing to copy" }?.nodeURLs.isEmpty == true)
         }
     }
+
+    // MARK: - Propose and Contact
+
+    private let proposeID = UUID()
+    private let spaceID = UUID()
+    private let contactID = UUID()
+    private let createdAt = Date(timeIntervalSince1970: 1_700_000_000)
+    private let updatedAt = Date(timeIntervalSince1970: 1_700_000_001)
+
+    /// Each version has its own Propose and Contact class, so a field missing from one of them
+    /// would be dropped on the way to V3.
+    @Test func testV1ProposeAndContactKeepEveryField() throws {
+        try withTemporaryStore { url in
+            try seed(SchemaV1.self, at: url) { context in
+                let propose = SchemaV1.ProposeSwiftData()
+                propose.id = proposeID
+                propose.spaceID = spaceID
+                propose.createdAt = createdAt
+                propose.updatedAt = updatedAt
+                propose.signatureVersion = 7
+                propose.message = "message"
+                propose.payloadHash = "payloadHash"
+                propose.creatorPublicKey = "creatorPublicKey"
+                propose.creatorSignature = "creatorSignature"
+                propose.counterpartyPublicKey = "counterpartyPublicKey"
+                propose.counterpartySignSignature = "counterpartySignSignature"
+                propose.counterpartySignTimestamp = "counterpartySignTimestamp"
+                propose.counterpartyHonorSignature = "counterpartyHonorSignature"
+                propose.counterpartyHonorTimestamp = "counterpartyHonorTimestamp"
+                propose.counterpartyPartSignature = "counterpartyPartSignature"
+                propose.counterpartyPartTimestamp = "counterpartyPartTimestamp"
+                propose.creatorHonorSignature = "creatorHonorSignature"
+                propose.creatorHonorTimestamp = "creatorHonorTimestamp"
+                propose.creatorPartSignature = "creatorPartSignature"
+                propose.creatorPartTimestamp = "creatorPartTimestamp"
+                propose.creatorDissolveSignature = "creatorDissolveSignature"
+                propose.creatorDissolveTimestamp = "creatorDissolveTimestamp"
+                propose.counterpartyDissolveSignature = "counterpartyDissolveSignature"
+                propose.counterpartyDissolveTimestamp = "counterpartyDissolveTimestamp"
+                context.insert(propose)
+
+                let contact = SchemaV1.ContactSwiftData()
+                contact.id = contactID
+                contact.nickname = "nickname"
+                contact.publicKey = "publicKey"
+                contact.createdAt = createdAt
+                context.insert(contact)
+            }
+
+            try expectMigratedProposeAndContact(at: url)
+        }
+    }
+
+    @Test func testV2ProposeAndContactKeepEveryField() throws {
+        try withTemporaryStore { url in
+            try seed(SchemaV2.self, at: url) { context in
+                let propose = SchemaV2.ProposeSwiftData()
+                propose.id = proposeID
+                propose.spaceID = spaceID
+                propose.createdAt = createdAt
+                propose.updatedAt = updatedAt
+                propose.signatureVersion = 7
+                propose.message = "message"
+                propose.payloadHash = "payloadHash"
+                propose.creatorPublicKey = "creatorPublicKey"
+                propose.creatorSignature = "creatorSignature"
+                propose.counterpartyPublicKey = "counterpartyPublicKey"
+                propose.counterpartySignSignature = "counterpartySignSignature"
+                propose.counterpartySignTimestamp = "counterpartySignTimestamp"
+                propose.counterpartyHonorSignature = "counterpartyHonorSignature"
+                propose.counterpartyHonorTimestamp = "counterpartyHonorTimestamp"
+                propose.counterpartyPartSignature = "counterpartyPartSignature"
+                propose.counterpartyPartTimestamp = "counterpartyPartTimestamp"
+                propose.creatorHonorSignature = "creatorHonorSignature"
+                propose.creatorHonorTimestamp = "creatorHonorTimestamp"
+                propose.creatorPartSignature = "creatorPartSignature"
+                propose.creatorPartTimestamp = "creatorPartTimestamp"
+                propose.creatorDissolveSignature = "creatorDissolveSignature"
+                propose.creatorDissolveTimestamp = "creatorDissolveTimestamp"
+                propose.counterpartyDissolveSignature = "counterpartyDissolveSignature"
+                propose.counterpartyDissolveTimestamp = "counterpartyDissolveTimestamp"
+                context.insert(propose)
+
+                let contact = SchemaV2.ContactSwiftData()
+                contact.id = contactID
+                contact.nickname = "nickname"
+                contact.publicKey = "publicKey"
+                contact.createdAt = createdAt
+                context.insert(contact)
+            }
+
+            try expectMigratedProposeAndContact(at: url)
+        }
+    }
+
+    /// String fields are seeded with their own name, so a swapped pair fails too.
+    private func expectMigratedProposeAndContact(at url: URL) throws {
+        let context = ModelContext(try openMigrated(at: url))
+
+        let proposes = try context.fetch(FetchDescriptor<ProposeSwiftData>())
+        #expect(proposes.count == 1)
+        let propose = try #require(proposes.first)
+        #expect(propose.id == proposeID)
+        #expect(propose.spaceID == spaceID)
+        #expect(propose.createdAt == createdAt)
+        #expect(propose.updatedAt == updatedAt)
+        #expect(propose.signatureVersion == 7)
+        #expect(propose.message == "message")
+        #expect(propose.payloadHash == "payloadHash")
+        #expect(propose.creatorPublicKey == "creatorPublicKey")
+        #expect(propose.creatorSignature == "creatorSignature")
+        #expect(propose.counterpartyPublicKey == "counterpartyPublicKey")
+        #expect(propose.counterpartySignSignature == "counterpartySignSignature")
+        #expect(propose.counterpartySignTimestamp == "counterpartySignTimestamp")
+        #expect(propose.counterpartyHonorSignature == "counterpartyHonorSignature")
+        #expect(propose.counterpartyHonorTimestamp == "counterpartyHonorTimestamp")
+        #expect(propose.counterpartyPartSignature == "counterpartyPartSignature")
+        #expect(propose.counterpartyPartTimestamp == "counterpartyPartTimestamp")
+        #expect(propose.creatorHonorSignature == "creatorHonorSignature")
+        #expect(propose.creatorHonorTimestamp == "creatorHonorTimestamp")
+        #expect(propose.creatorPartSignature == "creatorPartSignature")
+        #expect(propose.creatorPartTimestamp == "creatorPartTimestamp")
+        #expect(propose.creatorDissolveSignature == "creatorDissolveSignature")
+        #expect(propose.creatorDissolveTimestamp == "creatorDissolveTimestamp")
+        #expect(propose.counterpartyDissolveSignature == "counterpartyDissolveSignature")
+        #expect(propose.counterpartyDissolveTimestamp == "counterpartyDissolveTimestamp")
+
+        let contacts = try context.fetch(FetchDescriptor<ContactSwiftData>())
+        #expect(contacts.count == 1)
+        let contact = try #require(contacts.first)
+        #expect(contact.id == contactID)
+        #expect(contact.nickname == "nickname")
+        #expect(contact.publicKey == "publicKey")
+        #expect(contact.createdAt == createdAt)
+    }
 }
