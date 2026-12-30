@@ -161,6 +161,9 @@ Rules:
   letters, three fraction digits, UTC with `Z`. An implementation that stores them as date
   values must be able to reproduce the same string. How the client does that for
   `createdAt` is under "`createdAt` in the client" below.
+- Implementations may differ on whether they accept dates before 1582-10-15 (the change
+  from the Julian to the Gregorian calendar). No limit is imposed, and signatures are
+  unaffected because the signed bytes are the string as sent.
 - Any value that does not have the form above is rejected before verification.
 - The message is passed to pure ML-DSA as is, without pre-hashing.
 - `proposalHash` binds every transition to the creator, the counterparties, the content
