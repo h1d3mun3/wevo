@@ -39,7 +39,7 @@ enum SpaceMigrationPlan: SchemaMigrationPlan {
             }
         },
         didMigrate: { context in
-            let spaces = try context.fetch(FetchDescriptor<SpaceSwiftData>())
+            let spaces = try context.fetch(FetchDescriptor<SchemaV3.SpaceSwiftData>())
             let mapping = migrationMapping.withLock { $0 }
             for space in spaces {
                 if let urlString = mapping[space.id.uuidString] {
