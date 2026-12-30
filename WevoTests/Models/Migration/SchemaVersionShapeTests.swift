@@ -164,13 +164,16 @@ struct SchemaVersionShapeTests {
         }
     }
 
-    /// The models the app uses must be those of the newest version in the migration plan.
-    @Test func testCurrentModelsAreTheNewestVersion() throws {
+    /// The app must open its store with the newest version in the plan, or existing stores fail to
+    /// open. It records version 1.0.0 whatever the models are, as every release has.
+    @Test func testAppSchemaIsTheNewestVersion() throws {
         let newest = try #require(SpaceMigrationPlan.schemas.last)
-        let current: [any PersistentModel.Type] = [
-            SpaceSwiftData.self, ProposeSwiftData.self, ContactSwiftData.self
-        ]
-        #expect(Set(newest.models.map { ObjectIdentifier($0) }) == Set(current.map { ObjectIdentifier($0) }))
+        #expect(ObjectIdentifier(CurrentSchema.self) == ObjectIdentifier(newest))
+
+        let expected = try #require(Self.expectations.last)
+        #expect(shape(of: WevoApp.schema) == expected.shape)
+        #expect(try storedEntityHashes(of: WevoApp.schema) == expected.hashes)
+        #expect("\(WevoApp.schema.version)" == "1.0.0")
     }
 
     // MARK: - Helpers
