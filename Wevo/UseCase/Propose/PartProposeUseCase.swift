@@ -42,8 +42,13 @@ extension PartProposeUseCaseImpl: PartProposeUseCase {
         let identity = try keychainRepository.getIdentity(id: identityID)
         let timestamp = ProposeAPIClient.iso8601String(from: Date())
 
-        // Signature message (v1): "parted." + proposeId + contentHash + signerPublicKey + timestamp
-        let message = "parted." + propose.id.uuidString + propose.payloadHash + identity.publicKey + timestamp
+        let message = SignedMessage.operation(
+            .parted,
+            proposeID: propose.id,
+            contentHash: propose.payloadHash,
+            signerPublicKey: identity.publicKey,
+            timestamp: timestamp
+        )
         let signature = try keychainRepository.signMessage(message, withIdentityId: identity.id)
 
         // Save locally first

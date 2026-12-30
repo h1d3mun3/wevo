@@ -39,10 +39,13 @@ extension CreateProposeUseCaseImpl: CreateProposeUseCase {
         // Calculate contentHash (SHA256)
         let contentHash = trimmedMessage.sha256HashedString
 
-        // Build signature message (v1: "proposed." + proposeId + contentHash + creatorPublicKey + counterpartyPublicKeys(sorted & joined) + createdAt)
-        let iso8601String = ProposeAPIClient.iso8601String(from: createdAt)
-        let sortedCounterpartyKeys = [counterpartyPublicKey].sorted().joined()
-        let signatureMessage = "proposed." + proposeID.uuidString + contentHash + identity.publicKey + sortedCounterpartyKeys + iso8601String
+        let signatureMessage = SignedMessage.proposed(
+            proposeID: proposeID,
+            contentHash: contentHash,
+            creatorPublicKey: identity.publicKey,
+            counterpartyPublicKeys: [counterpartyPublicKey],
+            createdAt: createdAt
+        )
 
         // Creator signs
         let creatorSignature = try keychainRepository.signMessage(
@@ -81,7 +84,7 @@ extension CreateProposeUseCaseImpl: CreateProposeUseCase {
             creatorPublicKey: identity.publicKey,
             creatorSignature: creatorSignature,
             counterpartyPublicKeys: [counterpartyPublicKey],
-            createdAt: iso8601String
+            createdAt: ProposeAPIClient.iso8601String(from: createdAt)
         )
 
         do {

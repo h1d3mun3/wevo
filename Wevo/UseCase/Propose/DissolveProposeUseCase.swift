@@ -51,8 +51,13 @@ extension DissolveProposeUseCaseImpl: DissolveProposeUseCase {
 
         let timestamp = ProposeAPIClient.iso8601String(from: Date())
 
-        // Signature message (v1): "dissolved." + proposeId + contentHash + signerPublicKey + timestamp
-        let message = "dissolved." + propose.id.uuidString + propose.payloadHash + identity.publicKey + timestamp
+        let message = SignedMessage.operation(
+            .dissolved,
+            proposeID: propose.id,
+            contentHash: propose.payloadHash,
+            signerPublicKey: identity.publicKey,
+            timestamp: timestamp
+        )
         let signature = try keychainRepository.signMessage(message, withIdentityId: identity.id)
 
         // Save locally first

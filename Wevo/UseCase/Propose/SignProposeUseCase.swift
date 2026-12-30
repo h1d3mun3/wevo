@@ -49,9 +49,14 @@ extension SignProposeUseCaseImpl: SignProposeUseCase {
             throw SignProposeUseCaseError.notCounterparty
         }
 
-        // Build signature message (sign: "signed." + proposeId + contentHash + signerPublicKey + timestamp)
         let signTimestamp = ProposeAPIClient.iso8601String(from: Date())
-        let signatureMessage = "signed." + propose.id.uuidString + propose.payloadHash + identity.publicKey + signTimestamp
+        let signatureMessage = SignedMessage.operation(
+            .signed,
+            proposeID: propose.id,
+            contentHash: propose.payloadHash,
+            signerPublicKey: identity.publicKey,
+            timestamp: signTimestamp
+        )
 
         // Sign
         let signatureData = try keychainRepository.signMessage(
