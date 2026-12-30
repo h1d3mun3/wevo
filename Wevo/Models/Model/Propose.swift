@@ -104,28 +104,33 @@ struct Propose: Codable, Identifiable {
     /// the shared app-group / CloudKit-synced store out of band) never shows as a trusted state.
     ///
     /// `verify` receives `(signature, signedMessage, signerPublicKey)` and returns validity; the
-    /// messages are the v1 signed strings (`"<verb>." + id + payloadHash + signerKey + timestamp`),
-    /// identical to what the import/merge/server-status verifiers build.
+    /// messages come from `SignedMessage`, as in the import/merge/server-status verifiers.
     func verifiedLocalStatus(verify: (_ signature: String, _ message: String, _ publicKey: String) -> Bool) -> ProposeStatus {
-        let idString = id.uuidString
-        func valid(_ sig: String?, _ ts: String?, _ verb: String, _ key: String) -> Bool {
+        func valid(_ sig: String?, _ ts: String?, _ verb: SignedMessage.Verb, _ key: String) -> Bool {
             guard let sig, let ts else { return false }
-            return verify(sig, verb + "." + idString + payloadHash + key + ts, key)
+            let message = SignedMessage.operation(
+                verb,
+                proposeID: id,
+                contentHash: payloadHash,
+                signerPublicKey: key,
+                timestamp: ts
+            )
+            return verify(sig, message, key)
         }
 
-        if valid(creatorDissolveSignature, creatorDissolveTimestamp, "dissolved", creatorPublicKey)
-            || valid(counterpartyDissolveSignature, counterpartyDissolveTimestamp, "dissolved", counterpartyPublicKey) {
+        if valid(creatorDissolveSignature, creatorDissolveTimestamp, .dissolved, creatorPublicKey)
+            || valid(counterpartyDissolveSignature, counterpartyDissolveTimestamp, .dissolved, counterpartyPublicKey) {
             return .dissolved
         }
-        if valid(creatorHonorSignature, creatorHonorTimestamp, "honored", creatorPublicKey)
-            && valid(counterpartyHonorSignature, counterpartyHonorTimestamp, "honored", counterpartyPublicKey) {
+        if valid(creatorHonorSignature, creatorHonorTimestamp, .honored, creatorPublicKey)
+            && valid(counterpartyHonorSignature, counterpartyHonorTimestamp, .honored, counterpartyPublicKey) {
             return .honored
         }
-        if valid(creatorPartSignature, creatorPartTimestamp, "parted", creatorPublicKey)
-            || valid(counterpartyPartSignature, counterpartyPartTimestamp, "parted", counterpartyPublicKey) {
+        if valid(creatorPartSignature, creatorPartTimestamp, .parted, creatorPublicKey)
+            || valid(counterpartyPartSignature, counterpartyPartTimestamp, .parted, counterpartyPublicKey) {
             return .parted
         }
-        if valid(counterpartySignSignature, counterpartySignTimestamp, "signed", counterpartyPublicKey) {
+        if valid(counterpartySignSignature, counterpartySignTimestamp, .signed, counterpartyPublicKey) {
             return .signed
         }
         return .proposed
