@@ -293,9 +293,19 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
             }
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot parse date: \(string)")
         }
-        return try decodeImportData(
+        let exportData = try decodeImportData(
             ProposeExportData.self, from: jsonData, supportedVersion: Self.supportedVersion, decoder: decoder
         )
+        if exportData.propose.signatureVersion == SignedMessageV2.signatureVersion {
+            struct File: Decodable { let propose: ReceivedCreatedAt }
+            do {
+                try JSONDecoder().decode(File.self, from: jsonData).propose.check()
+            } catch {
+                Logger.propose.warning("Import rejected: createdAt is not in the v2 form")
+                throw ImportFileError.unreadable
+            }
+        }
+        return exportData
     }
 
     /// Returns true only if the signature is cryptographically valid. Any error (malformed data etc.) is treated as invalid.

@@ -279,7 +279,11 @@ actor ProposeAPIClient: ProposeAPIClientProtocol {
             )
         }
 
-        return try decoder.decode(HashedPropose.self, from: data)
+        let propose = try decoder.decode(HashedPropose.self, from: data)
+        if propose.signatureVersion == SignedMessageV2.signatureVersion {
+            try JSONDecoder().decode(ReceivedCreatedAt.self, from: data).check()
+        }
+        return propose
     }
 
     // MARK: - Error Handling
