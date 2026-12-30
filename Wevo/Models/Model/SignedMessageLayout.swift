@@ -1,0 +1,67 @@
+//
+//  SignedMessageLayout.swift
+//  Wevo
+//
+
+import Foundation
+
+/// The layout of the messages a propose's signatures cover. It follows from `signatureVersion`, and
+/// is never guessed or replaced by v1 when that does not fit (Decisions 0005 and 0008).
+nonisolated enum SignedMessageLayout {
+    /// `SignedMessage`, for P-256 keys only.
+    case v1
+    /// `SignedMessageV2`, for ML-DSA-65 keys only.
+    case v2
+
+    enum Unsupported: Error, LocalizedError {
+        case unknownVersion
+        /// The version does not go with the suite of every participant.
+        case versionDoesNotFitKeys
+        /// The app cannot make or check signatures in this layout yet (#154).
+        case notAvailable
+
+        var errorDescription: String? {
+            switch self {
+            case .unknownVersion, .notAvailable:
+                return "This Propose uses a signature format that this version of Wevo does not support. Please update the app."
+            case .versionDoesNotFitKeys:
+                return "The keys of this Propose's participants cannot be used with its signature format."
+            }
+        }
+    }
+
+    init(signatureVersion: Int, participantPublicKeys: [String]) throws {
+        switch signatureVersion {
+        case 1:
+            guard !participantPublicKeys.contains(where: Self.isMLDSAKey) else { throw Unsupported.versionDoesNotFitKeys }
+            self = .v1
+        case SignedMessageV2.signatureVersion:
+            guard participantPublicKeys.allSatisfy({ (try? SignedMessageV2.rawPublicKey(fromJWK: $0)) != nil }) else {
+                throw Unsupported.versionDoesNotFitKeys
+            }
+            self = .v2
+        default:
+            throw Unsupported.unknownVersion
+        }
+    }
+
+    /// Whether a key says it is an ML-DSA key, in any spelling. v1 refuses only these: rejecting
+    /// every key that is not P-256 needs the suite to be derived from the key (#152).
+    private static func isMLDSAKey(_ jwk: String) -> Bool {
+        struct Fields: Decodable { let kty: String }
+        return (try? JSONDecoder().decode(Fields.self, from: Data(jwk.utf8)))?.kty == "AKP"
+    }
+}
+
+extension Propose {
+    var signedMessageLayout: SignedMessageLayout {
+        get throws {
+            try SignedMessageLayout(signatureVersion: signatureVersion, participantPublicKeys: allParticipantPublicKeys)
+        }
+    }
+
+    /// Call before making or checking a v1 message for this propose.
+    func requireV1Layout() throws {
+        guard try signedMessageLayout == .v1 else { throw SignedMessageLayout.Unsupported.notAvailable }
+    }
+}

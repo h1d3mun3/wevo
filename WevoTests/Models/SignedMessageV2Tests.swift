@@ -69,6 +69,72 @@ struct SignedMessageV2Tests {
         #expect(Set([sent, raw, sent.sorted(), signedBytes]).count == 4)
     }
 
+    // MARK: - Rejected vectors
+
+    /// Whether the inputs pass every check a verifier makes before it looks at the signature.
+    private func acceptsInput(_ propose: SignedMessageV2Vectors.ProposeVector) -> Bool {
+        let keys = [propose.creatorPublicKey] + propose.counterpartyPublicKeys
+        return (try? SignedMessageLayout(signatureVersion: propose.signatureVersion, participantPublicKeys: keys)) == .v2
+            && (try? propose.signedMessage()) != nil
+    }
+
+    private func acceptsInput(
+        _ transition: SignedMessageV2Vectors.Transition, for propose: SignedMessageV2Vectors.ProposeVector
+    ) -> Bool {
+        // Verifiers take the signer's key from the propose, so no other key gets this far.
+        ([propose.creatorPublicKey] + propose.counterpartyPublicKeys).contains(transition.signerPublicKey)
+            && (try? transition.signedMessage(for: propose)) != nil
+    }
+
+    @Test func testAcceptedVectorsPassTheChecks() {
+        #expect(vectors.proposes.allSatisfy(acceptsInput))
+        #expect(acceptsInput(vectors.transitions[0], for: vectors.proposes[0]))
+    }
+
+    @Test(arguments: SignedMessageV2Vectors.shared.rejectedProposes)
+    func testRejectsInvalidPropose(vector: SignedMessageV2Vectors.RejectedPropose) throws {
+        let propose = vector.applied(to: vectors.proposes[0])
+        switch vector.rejectedBy {
+        case .input:
+            #expect(!acceptsInput(propose))
+            #expect(try LenientV2.accepts(propose))
+        case .signature:
+            #expect(acceptsInput(propose))
+            #expect(try !isValid(propose.signature, for: propose.signedMessage(), publicKey: propose.creatorPublicKey))
+        }
+    }
+
+    @Test(arguments: SignedMessageV2Vectors.shared.rejectedTransitions)
+    func testRejectsInvalidTransition(vector: SignedMessageV2Vectors.RejectedTransition) throws {
+        let propose = vectors.proposes[0]
+        let transition = vector.applied(to: vectors.transitions[0])
+        switch vector.rejectedBy {
+        case .input:
+            #expect(!acceptsInput(transition, for: propose))
+            #expect(try LenientV2.accepts(transition, for: propose))
+        case .signature:
+            #expect(acceptsInput(transition, for: propose))
+            #expect(try !isValid(
+                transition.signature, for: transition.signedMessage(for: propose), publicKey: transition.signerPublicKey
+            ))
+        }
+    }
+
+    @Test(arguments: SignedMessageV2Vectors.shared.rejectedTimes)
+    func testRejectsInvalidTimes(vector: SignedMessageV2Vectors.RejectedTime) throws {
+        var propose = vectors.proposes[0]
+        propose.createdAt = vector.value
+        propose.signature = vector.createdAtSignature
+        #expect(throws: SignedMessageV2.InvalidInput.timestamp) { try propose.signedMessage() }
+        #expect(try LenientV2.accepts(propose))
+
+        var transition = vectors.transitions[0]
+        transition.timestamp = vector.value
+        transition.signature = vector.timestampSignature
+        #expect(throws: SignedMessageV2.InvalidInput.timestamp) { try transition.signedMessage(for: vectors.proposes[0]) }
+        #expect(try LenientV2.accepts(transition, for: vectors.proposes[0]))
+    }
+
     // MARK: - Limits not in the vectors
 
     @Test(arguments: [(64, true), (65, false)])

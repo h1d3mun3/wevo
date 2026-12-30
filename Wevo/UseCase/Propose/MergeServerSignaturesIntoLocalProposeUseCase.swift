@@ -29,6 +29,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseImpl {
 extension MergeServerSignaturesIntoLocalProposeUseCaseImpl: MergeServerSignaturesIntoLocalProposeUseCase {
     func execute(proposeID: UUID, serverPropose: HashedPropose) throws {
         let localPropose = try proposeRepository.fetch(by: proposeID)
+        try localPropose.requireV1Layout()
         let counterparty = serverPropose.counterparties.first
 
         // Signature messages are bound to the LOCAL propose's identity (id, content hash) and the

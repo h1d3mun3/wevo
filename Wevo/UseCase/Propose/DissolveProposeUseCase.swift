@@ -49,6 +49,7 @@ extension DissolveProposeUseCaseImpl: DissolveProposeUseCase {
             throw DissolveProposeUseCaseError.notParticipant
         }
 
+        try propose.requireV1Layout()
         let timestamp = ProposeAPIClient.iso8601String(from: Date())
 
         let message = SignedMessage.operation(

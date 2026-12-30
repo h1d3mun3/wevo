@@ -304,7 +304,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         #expect(mockRepository.updatedPropose?.creatorDissolveTimestamp == "2026-03-01T00:00:00Z")
     }
 
-    @Test func testPreservesLocalSignatureVersion() throws {
+    @Test func testSavesNothingForAProposeItCannotVerify() throws {
         let mockRepository = MockProposeRepository()
         let proposeID = UUID()
         let existingPropose = Propose(
@@ -321,9 +321,11 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         mockRepository.fetchByIDResult = existingPropose
 
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: mockRepository, keychainRepository: mockKeychain)
-        try useCase.execute(proposeID: proposeID, serverPropose: makeServerPropose(proposeID: proposeID))
 
-        #expect(mockRepository.updatedPropose?.signatureVersion == 2)
+        #expect(throws: SignedMessageLayout.Unsupported.self) {
+            try useCase.execute(proposeID: proposeID, serverPropose: makeServerPropose(proposeID: proposeID))
+        }
+        #expect(mockRepository.updatedPropose == nil)
     }
 
     @Test func testServerHonorSignatureOverridesNilLocal() throws {

@@ -39,6 +39,9 @@ extension CreateProposeUseCaseImpl: CreateProposeUseCase {
         // Calculate contentHash (SHA256)
         let contentHash = trimmedMessage.sha256HashedString
 
+        // Only v1 can be signed yet, and it is for P-256 keys only.
+        _ = try SignedMessageLayout(signatureVersion: 1, participantPublicKeys: [identity.publicKey, counterpartyPublicKey])
+
         let signatureMessage = SignedMessage.proposed(
             proposeID: proposeID,
             contentHash: contentHash,

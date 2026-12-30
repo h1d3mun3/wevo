@@ -64,8 +64,9 @@ extension CheckProposeServerStatusUseCaseImpl: CheckProposeServerStatusUseCase {
         // Verify a server-provided signature against the LOCAL participant key before trusting any
         // "server has an update" signal — so a hostile server/MITM cannot drive the UI with forged
         // signatures or a fabricated terminal state.
+        let canMerge = (try? propose.requireV1Layout()) != nil
         func verify(_ sig: String?, _ ts: String?, _ signerKey: String, _ verb: SignedMessage.Verb) -> Bool {
-            guard let sig, let ts else { return false }
+            guard canMerge, let sig, let ts else { return false }
             let message = SignedMessage.operation(
                 verb,
                 proposeID: propose.id,
@@ -98,7 +99,8 @@ extension CheckProposeServerStatusUseCaseImpl: CheckProposeServerStatusUseCase {
             Logger.propose.info("Detected terminal status from server: \(hashedPropose.status.rawValue, privacy: .public), not yet reflected locally")
         }
 
-        let pendingServerUpdate: HashedPropose? = (hasPendingCounterpartySignature || hasPendingTerminalStatus) ? hashedPropose : nil
+        // Never offer an update that MergeServerSignatures would refuse: the prompt would keep coming back.
+        let pendingServerUpdate = canMerge && (hasPendingCounterpartySignature || hasPendingTerminalStatus) ? hashedPropose : nil
 
         // Check if the current user has already sent their honor/part signature
         // Also detect if the local Propose has signatures not yet on the server

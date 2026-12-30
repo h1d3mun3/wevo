@@ -136,6 +136,13 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
     // MARK: - Signature Verification
 
     private func verifyAllSignatures(in propose: Propose) throws {
+        do {
+            try propose.requireV1Layout()
+        } catch {
+            Logger.propose.warning("Import rejected: \(error, privacy: .public) \(propose.id, privacy: .private)")
+            throw error
+        }
+
         // Creator signature (always present — establishes authenticity of the Propose itself)
         let creatorMessage = SignedMessage.proposed(
             proposeID: propose.id,
