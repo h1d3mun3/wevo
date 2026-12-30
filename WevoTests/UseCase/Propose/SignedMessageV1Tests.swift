@@ -190,6 +190,23 @@ struct SignedMessageV1Tests {
         #expect(Data(signed.utf8) == Data(expected("dissolved", key, timestamp).utf8))
     }
 
+    // MARK: - Builder
+
+    @Test func testProposedSortsCounterpartyKeys() {
+        let signed = SignedMessage.proposed(
+            proposeID: proposeID,
+            contentHash: contentHash,
+            creatorPublicKey: "creatorKey",
+            counterpartyPublicKeys: ["keyB", "keyA"],
+            createdAt: createdAt
+        )
+
+        let expected = "proposed.6F9619FF-8B86-4D01-B42D-00C04FC964FF"
+            + "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+            + "creatorKeykeyAkeyB2026-09-17T06:00:00.123Z"
+        #expect(Data(signed.utf8) == Data(expected.utf8))
+    }
+
     // MARK: - Verifying
 
     @Test func testImportVerifiesEveryMessage() throws {
