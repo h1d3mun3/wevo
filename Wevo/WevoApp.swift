@@ -30,12 +30,12 @@ struct WevoApp: App {
     }
 #endif
 
+    /// Built from the models only, so stores keep recording SwiftData's default version, 1.0.0, as
+    /// every release has. The migration plan recognizes a store by its entity hashes instead.
+    static let schema = Schema(CurrentSchema.models)
+
     var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            SpaceSwiftData.self,
-            ProposeSwiftData.self,
-            ContactSwiftData.self
-        ])
+        let schema = WevoApp.schema
 
         // Compiled for DEBUG only, on purpose: a release binary must contain no path that can
         // turn mirroring off, so no stray environment variable can stop a shipped app syncing.
