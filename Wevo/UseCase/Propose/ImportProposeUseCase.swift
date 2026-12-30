@@ -88,9 +88,8 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
             // (verified) creator signature. Requiring it to match — not just the participant keys —
             // means the adopted signatures, which each bind `payloadHash`, can only ever belong to
             // this exact agreement, never a same-ID/same-parties file over different content.
-            guard propose.creatorPublicKey == existing.creatorPublicKey,
-                  propose.counterpartyPublicKey == existing.counterpartyPublicKey,
-                  propose.payloadHash == existing.payloadHash else {
+            // A v2 propose is compared by its proposalHash, which covers all of this and createdAt.
+            guard existing.isSamePropose(as: propose) else {
                 throw ImportProposeUseCaseError.conflictingProposeIdentity
             }
 

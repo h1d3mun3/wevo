@@ -8,6 +8,11 @@
 import Foundation
 import os
 
+enum MergeServerSignaturesIntoLocalProposeUseCaseError: Error {
+    /// The server's record is not the same agreement as the local one, so nothing in it may be adopted.
+    case conflictingProposeIdentity
+}
+
 protocol MergeServerSignaturesIntoLocalProposeUseCase {
     /// Reflect server signatures and timestamps in the local Propose
     /// - Parameters:
@@ -30,6 +35,9 @@ extension MergeServerSignaturesIntoLocalProposeUseCaseImpl: MergeServerSignature
     func execute(proposeID: UUID, serverPropose: HashedPropose) throws {
         let localPropose = try proposeRepository.fetch(by: proposeID)
         try localPropose.requireV1Layout()
+        guard localPropose.isSamePropose(as: serverPropose) else {
+            throw MergeServerSignaturesIntoLocalProposeUseCaseError.conflictingProposeIdentity
+        }
         let counterparty = serverPropose.counterparties.first
 
         // Signature messages are bound to the LOCAL propose's identity (id, content hash) and the

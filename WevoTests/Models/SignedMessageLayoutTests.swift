@@ -117,6 +117,28 @@ struct SignedMessageLayoutTests {
         #expect(keychain.verifySignatureCalledWithMessages.isEmpty)
     }
 
+    /// The signatures themselves would verify, but the record does not say what they are.
+    @Test func testMergeAndStatusCheckRejectV1RecordThatServerCallsV2() async throws {
+        let keychain = MockKeychainRepository()
+        let proposes = MockProposeRepository()
+        let client = MockProposeAPIClient()
+        let local = propose(Case(version: 1, keys: [Self.p256Key, Self.otherP256Key]))
+        let server = serverPropose(for: local, signatureVersion: 2)
+        proposes.fetchByIDResult = local
+        client.getProposeResult = server
+
+        #expect(throws: MergeServerSignaturesIntoLocalProposeUseCaseError.conflictingProposeIdentity) {
+            try MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: proposes, keychainRepository: keychain)
+                .execute(proposeID: local.id, serverPropose: server)
+        }
+        let result = try await CheckProposeServerStatusUseCaseImpl(keychainRepository: keychain, apiClient: client)
+            .execute(propose: local, serverURLs: ["https://example.com"], myPublicKey: local.creatorPublicKey)
+
+        #expect(proposes.updatedPropose == nil)
+        #expect(result.pendingServerUpdate == nil)
+        #expect(keychain.verifySignatureCalledWithMessages.isEmpty)
+    }
+
     @Test(arguments: notV1)
     func testVerifiedStatusConfirmsNothing(testCase: Case) {
         #expect(propose(testCase, counterpartySigned: true).verifiedLocalStatus { _, _, _ in true } == .proposed)

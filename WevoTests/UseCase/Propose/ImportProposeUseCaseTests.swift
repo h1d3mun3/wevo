@@ -313,17 +313,18 @@ struct ImportProposeUseCaseTests {
         }
     }
 
-    // MARK: - signatureVersion preservation
+    // MARK: - signatureVersion
 
-    @Test func testSignatureVersionPreservedInMerge() throws {
+    @Test func testMergeRejectsAnotherSignatureVersion() throws {
         let mock = MockProposeRepository()
         let proposeID = UUID()
         mock.fetchByIDResult = makePropose(id: proposeID, signatureVersion: 2)
         let useCase = makeUseCase(proposeRepository: mock)
 
-        try useCase.execute(propose: makePropose(id: proposeID), spaceID: UUID())
-
-        #expect(mock.updatedPropose?.signatureVersion == 2)
+        #expect(throws: ImportProposeUseCaseError.conflictingProposeIdentity) {
+            try useCase.execute(propose: makePropose(id: proposeID), spaceID: UUID())
+        }
+        #expect(mock.updatedPropose == nil)
     }
 
     // MARK: - Counterparty honor/part signature verification

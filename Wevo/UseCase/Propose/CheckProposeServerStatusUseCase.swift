@@ -64,7 +64,7 @@ extension CheckProposeServerStatusUseCaseImpl: CheckProposeServerStatusUseCase {
         // Verify a server-provided signature against the LOCAL participant key before trusting any
         // "server has an update" signal — so a hostile server/MITM cannot drive the UI with forged
         // signatures or a fabricated terminal state.
-        let canMerge = (try? propose.requireV1Layout()) != nil
+        let canMerge = propose.isSamePropose(as: hashedPropose) && (try? propose.requireV1Layout()) != nil
         func verify(_ sig: String?, _ ts: String?, _ signerKey: String, _ verb: SignedMessage.Verb) -> Bool {
             guard canMerge, let sig, let ts else { return false }
             let message = SignedMessage.operation(
