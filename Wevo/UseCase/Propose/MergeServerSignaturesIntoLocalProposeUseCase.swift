@@ -34,41 +34,45 @@ extension MergeServerSignaturesIntoLocalProposeUseCaseImpl: MergeServerSignature
         // Signature messages are bound to the LOCAL propose's identity (id, content hash) and the
         // LOCAL participant keys — never anything the server supplies — so a hostile server/MITM
         // cannot substitute keys/content to make forged signatures verify.
-        let id = localPropose.id.uuidString
-        let hash = localPropose.payloadHash
         let creatorKey = localPropose.creatorPublicKey
         let cpKey = localPropose.counterpartyPublicKey
 
         /// Adopts a server-provided signature only when the local slot is empty AND the signature
-        /// cryptographically verifies (v1: "<verb>." + id + hash + signerKey + timestamp) against
-        /// the local participant key. Otherwise the local value is kept and the forged/invalid
-        /// server value is rejected — so unverified server data can never be persisted or trusted.
+        /// cryptographically verifies against the local participant key. Otherwise the local value is
+        /// kept and the forged/invalid server value is rejected — so unverified server data can never
+        /// be persisted or trusted.
         func adopt(localSig: String?, localTs: String?,
                    serverSig: String?, serverTs: String?,
-                   verb: String, signerKey: String) -> (String?, String?) {
+                   verb: SignedMessage.Verb, signerKey: String) -> (String?, String?) {
             guard localSig == nil, let serverSig, let serverTs else { return (localSig, localTs) }
-            let message = verb + "." + id + hash + signerKey + serverTs
+            let message = SignedMessage.operation(
+                verb,
+                proposeID: localPropose.id,
+                contentHash: localPropose.payloadHash,
+                signerPublicKey: signerKey,
+                timestamp: serverTs
+            )
             if (try? keychainRepository.verifySignature(serverSig, for: message, withPublicKeyString: signerKey)) == true {
                 return (serverSig, serverTs)
             }
-            Logger.propose.warning("Rejected unverified server '\(verb, privacy: .public)' signature for \(localPropose.id, privacy: .private)")
+            Logger.propose.warning("Rejected unverified server '\(verb.rawValue, privacy: .public)' signature for \(localPropose.id, privacy: .private)")
             return (localSig, localTs)
         }
 
         let cpSign = adopt(localSig: localPropose.counterpartySignSignature, localTs: localPropose.counterpartySignTimestamp,
-                           serverSig: counterparty?.signSignature, serverTs: counterparty?.signTimestamp, verb: "signed", signerKey: cpKey)
+                           serverSig: counterparty?.signSignature, serverTs: counterparty?.signTimestamp, verb: .signed, signerKey: cpKey)
         let cpHonor = adopt(localSig: localPropose.counterpartyHonorSignature, localTs: localPropose.counterpartyHonorTimestamp,
-                            serverSig: counterparty?.honorSignature, serverTs: counterparty?.honorTimestamp, verb: "honored", signerKey: cpKey)
+                            serverSig: counterparty?.honorSignature, serverTs: counterparty?.honorTimestamp, verb: .honored, signerKey: cpKey)
         let cpPart = adopt(localSig: localPropose.counterpartyPartSignature, localTs: localPropose.counterpartyPartTimestamp,
-                           serverSig: counterparty?.partSignature, serverTs: counterparty?.partTimestamp, verb: "parted", signerKey: cpKey)
+                           serverSig: counterparty?.partSignature, serverTs: counterparty?.partTimestamp, verb: .parted, signerKey: cpKey)
         let cpDissolve = adopt(localSig: localPropose.counterpartyDissolveSignature, localTs: localPropose.counterpartyDissolveTimestamp,
-                               serverSig: counterparty?.dissolveSignature, serverTs: counterparty?.dissolveTimestamp, verb: "dissolved", signerKey: cpKey)
+                               serverSig: counterparty?.dissolveSignature, serverTs: counterparty?.dissolveTimestamp, verb: .dissolved, signerKey: cpKey)
         let crHonor = adopt(localSig: localPropose.creatorHonorSignature, localTs: localPropose.creatorHonorTimestamp,
-                            serverSig: serverPropose.honorCreatorSignature, serverTs: serverPropose.honorCreatorTimestamp, verb: "honored", signerKey: creatorKey)
+                            serverSig: serverPropose.honorCreatorSignature, serverTs: serverPropose.honorCreatorTimestamp, verb: .honored, signerKey: creatorKey)
         let crPart = adopt(localSig: localPropose.creatorPartSignature, localTs: localPropose.creatorPartTimestamp,
-                           serverSig: serverPropose.partCreatorSignature, serverTs: serverPropose.partCreatorTimestamp, verb: "parted", signerKey: creatorKey)
+                           serverSig: serverPropose.partCreatorSignature, serverTs: serverPropose.partCreatorTimestamp, verb: .parted, signerKey: creatorKey)
         let crDissolve = adopt(localSig: localPropose.creatorDissolveSignature, localTs: localPropose.creatorDissolveTimestamp,
-                               serverSig: serverPropose.creatorDissolveSignature, serverTs: serverPropose.creatorDissolveTimestamp, verb: "dissolved", signerKey: creatorKey)
+                               serverSig: serverPropose.creatorDissolveSignature, serverTs: serverPropose.creatorDissolveTimestamp, verb: .dissolved, signerKey: creatorKey)
 
         let updatedPropose = Propose(
             id: localPropose.id,

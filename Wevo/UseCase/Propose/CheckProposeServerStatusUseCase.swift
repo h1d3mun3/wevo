@@ -63,12 +63,16 @@ extension CheckProposeServerStatusUseCaseImpl: CheckProposeServerStatusUseCase {
 
         // Verify a server-provided signature against the LOCAL participant key before trusting any
         // "server has an update" signal — so a hostile server/MITM cannot drive the UI with forged
-        // signatures or a fabricated terminal state. (v1: "<verb>." + id + hash + signerKey + ts)
-        let proposeIDString = propose.id.uuidString
-        let payloadHash = propose.payloadHash
-        func verify(_ sig: String?, _ ts: String?, _ signerKey: String, _ verb: String) -> Bool {
+        // signatures or a fabricated terminal state.
+        func verify(_ sig: String?, _ ts: String?, _ signerKey: String, _ verb: SignedMessage.Verb) -> Bool {
             guard let sig, let ts else { return false }
-            let message = verb + "." + proposeIDString + payloadHash + signerKey + ts
+            let message = SignedMessage.operation(
+                verb,
+                proposeID: propose.id,
+                contentHash: propose.payloadHash,
+                signerPublicKey: signerKey,
+                timestamp: ts
+            )
             return (try? keychainRepository.verifySignature(sig, for: message, withPublicKeyString: signerKey)) == true
         }
 
@@ -77,7 +81,7 @@ extension CheckProposeServerStatusUseCaseImpl: CheckProposeServerStatusUseCase {
         if let counterparty = hashedPropose.counterparties.first(where: { $0.publicKey == propose.counterpartyPublicKey }),
            counterparty.signSignature != nil,
            propose.counterpartySignSignature == nil,
-           verify(counterparty.signSignature, counterparty.signTimestamp, propose.counterpartyPublicKey, "signed") {
+           verify(counterparty.signSignature, counterparty.signTimestamp, propose.counterpartyPublicKey, .signed) {
             hasPendingCounterpartySignature = true
             Logger.propose.info("Detected Counterparty signature from server: not yet reflected locally")
         }
@@ -107,8 +111,8 @@ extension CheckProposeServerStatusUseCaseImpl: CheckProposeServerStatusUseCase {
                 // it only when the server's stored signature actually verifies as mine — otherwise a
                 // hostile server could set a bogus non-nil value to hide the button and lock me out
                 // of acting (or fake that I acted). (`verify` binds to the local payloadHash/key.)
-                myHonorSigned = verify(hashedPropose.honorCreatorSignature, hashedPropose.honorCreatorTimestamp, propose.creatorPublicKey, "honored")
-                myPartSigned = verify(hashedPropose.partCreatorSignature, hashedPropose.partCreatorTimestamp, propose.creatorPublicKey, "parted")
+                myHonorSigned = verify(hashedPropose.honorCreatorSignature, hashedPropose.honorCreatorTimestamp, propose.creatorPublicKey, .honored)
+                myPartSigned = verify(hashedPropose.partCreatorSignature, hashedPropose.partCreatorTimestamp, propose.creatorPublicKey, .parted)
                 if propose.creatorHonorSignature != nil && hashedPropose.honorCreatorSignature == nil {
                     pendingLocalResend = true
                 }
@@ -120,8 +124,8 @@ extension CheckProposeServerStatusUseCaseImpl: CheckProposeServerStatusUseCase {
                 }
             } else if let counterparty = hashedPropose.counterparties.first(where: { $0.publicKey == myPublicKey }) {
                 // Same reasoning as the creator branch: gate on a verified signature, not presence.
-                myHonorSigned = verify(counterparty.honorSignature, counterparty.honorTimestamp, myPublicKey, "honored")
-                myPartSigned = verify(counterparty.partSignature, counterparty.partTimestamp, myPublicKey, "parted")
+                myHonorSigned = verify(counterparty.honorSignature, counterparty.honorTimestamp, myPublicKey, .honored)
+                myPartSigned = verify(counterparty.partSignature, counterparty.partTimestamp, myPublicKey, .parted)
                 if propose.counterpartySignSignature != nil && counterparty.signSignature == nil {
                     pendingLocalResend = true
                 }
