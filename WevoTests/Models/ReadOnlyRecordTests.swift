@@ -114,7 +114,7 @@ struct ReadOnlyRecordTests {
             creatorPartSignature: "s", creatorPartTimestamp: "t",
             creatorDissolveSignature: "s", creatorDissolveTimestamp: "t",
             counterpartyDissolveSignature: "s", counterpartyDissolveTimestamp: "t",
-            createdAt: .now, updatedAt: .now, isReadOnly: true
+            createdAt: .now, updatedAt: .now, isReadOnly: true, isTagged: true
         )
         let data = try JSONEncoder().encode(full)
         var json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -132,8 +132,10 @@ struct ReadOnlyRecordTests {
         ])
 
         json["isReadOnly"] = true
+        json["isTagged"] = true
         let decoded = try JSONDecoder().decode(Propose.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(!decoded.isReadOnly)
+        #expect(!decoded.isTagged)
     }
 
     // MARK: - Contact and identity

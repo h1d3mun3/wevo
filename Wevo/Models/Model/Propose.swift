@@ -80,6 +80,10 @@ struct Propose: Codable, Identifiable {
     /// (Decision 0009). About this device only, so it is not part of an exported file.
     private(set) var isReadOnly = false
 
+    /// Whether it is stored with those of suites other than P-256 (Decision 0009). An ID alone does
+    /// not tell the two apart when two devices used the same one. Not part of a file either.
+    private(set) var isTagged = false
+
     private enum CodingKeys: String, CodingKey {
         case id, spaceID, message, payloadHash, createdAt, updatedAt
         case creatorPublicKey, creatorSignature, counterpartyPublicKey
@@ -183,7 +187,8 @@ struct Propose: Codable, Identifiable {
         signatureVersion: Int = 1,
         createdAt: Date,
         updatedAt: Date,
-        isReadOnly: Bool = false
+        isReadOnly: Bool = false,
+        isTagged: Bool = false
     ) {
         self.id = id
         self.spaceID = spaceID
@@ -210,5 +215,6 @@ struct Propose: Codable, Identifiable {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.isReadOnly = isReadOnly
+        self.isTagged = isTagged
     }
 }
