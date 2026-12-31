@@ -25,10 +25,19 @@ extension EditContactUseCaseImpl: EditContactUseCase {
     func execute(id: UUID, nickname: String, publicKey: String) throws {
         let contact = try getContactUseCase.execute(id: id)
 
+        // An unchanged key is neither checked nor trimmed: a contact saved before the check existed can
+        // still be renamed, and its key goes on matching the stored proposes that name it. The edit view
+        // passes the stored text through when only the name changes.
+        let trimmedPublicKey = publicKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isKeyUnchanged = publicKey == contact.publicKey
+        guard isKeyUnchanged || PublicKeyMaterial.isP256Key(trimmedPublicKey) else {
+            throw ContactPublicKeyError.unusable
+        }
+
         let updated = Contact(
             id: contact.id,
             nickname: nickname.trimmingCharacters(in: .whitespacesAndNewlines),
-            publicKey: publicKey.trimmingCharacters(in: .whitespacesAndNewlines),
+            publicKey: isKeyUnchanged ? contact.publicKey : trimmedPublicKey,
             createdAt: contact.createdAt
         )
         try contactRepository.update(updated)

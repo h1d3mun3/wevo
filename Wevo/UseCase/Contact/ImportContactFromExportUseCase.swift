@@ -25,13 +25,12 @@ struct ImportContactFromExportUseCaseImpl: ImportContactFromExportUseCase {
             ContactExportData.self, from: data, supportedVersion: Self.supportedVersion, decoder: decoder
         )
         // Validate the untrusted file before it can be stored.
-        guard PublicKeyMaterial(export.publicKey) != nil else {
-            throw ImportFileError.unreadable
-        }
+        try requireUsableKey(export)
         return export
     }
 
     func execute(exportData: ContactExportData, nickname: String) throws {
+        try requireUsableKey(exportData)
         let contact = Contact(
             id: UUID(),
             nickname: nickname.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -39,5 +38,11 @@ struct ImportContactFromExportUseCaseImpl: ImportContactFromExportUseCase {
             createdAt: .now
         )
         try contactRepository.create(contact)
+    }
+
+    private func requireUsableKey(_ export: ContactExportData) throws {
+        guard PublicKeyMaterial.isP256Key(export.publicKey) else {
+            throw ImportFileError.unreadable
+        }
     }
 }
