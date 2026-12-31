@@ -44,7 +44,9 @@ struct KeychainItems {
     /// Items whose account is not an ID are left out: no version of the app writes those.
     func all() throws -> [(id: UUID, data: Data)] {
         var result: AnyObject?
+        // Not `SynchronizableAny`: macOS then reports no match as errSecParam. `add` syncs every item.
         let status = SecItemCopyMatching(query([
+            kSecAttrSynchronizable as String: true,
             kSecReturnAttributes as String: true,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitAll
