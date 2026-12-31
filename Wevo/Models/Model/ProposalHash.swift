@@ -35,13 +35,14 @@ extension Propose {
 
     /// Whether a server's record is the same agreement as this one.
     ///
-    /// For v1 only the version is compared, as nothing else ever was: its signatures are checked
-    /// against this propose's own keys and content hash.
+    /// For v1 the record's version must be 1 and fit its own participants' keys. The keys and content
+    /// hash are not compared: its signatures are checked against this propose's own.
     func isSamePropose(as serverPropose: HashedPropose) -> Bool {
         guard signatureVersion == serverPropose.signatureVersion, let layout = try? signedMessageLayout else { return false }
         switch layout {
         case .v1:
-            return true
+            let serverKeys = [serverPropose.creatorPublicKey] + serverPropose.counterparties.map(\.publicKey)
+            return (try? SignedMessageLayout(signatureVersion: serverPropose.signatureVersion, participantPublicKeys: serverKeys)) != nil
         case .v2:
             guard let hash = try? proposalHash, let otherHash = try? serverPropose.proposalHash else { return false }
             return hash == otherHash

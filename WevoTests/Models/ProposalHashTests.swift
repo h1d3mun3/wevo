@@ -76,4 +76,19 @@ struct ProposalHashTests {
         #expect(first.isSamePropose(as: second))
         #expect(!first.isSamePropose(as: propose(version: 1, creator: "creatorKey", counterparty: "otherKey")))
     }
+
+    @Test func testV1ServerRecordWithMLDSAKeysIsAnotherPropose() {
+        let local = propose(version: 1, creator: "creatorKey", counterparty: "counterpartyKey")
+        let records = [
+            server(propose(version: 1, creator: mldsaKeys[0], counterparty: "counterpartyKey")),
+            server(local, counterparties: [mldsaKeys[1]]),
+            server(local, counterparties: ["counterpartyKey", mldsaKeys[1]]),
+        ]
+        for record in records {
+            #expect(!local.isSamePropose(as: record))
+        }
+        // Which keys and content the record names is still not compared.
+        #expect(local.isSamePropose(as: server(propose(version: 1, message: "other", creator: "otherKey", counterparty: "anotherKey"))))
+        #expect(local.isSamePropose(as: server(local, counterparties: [])))
+    }
 }
