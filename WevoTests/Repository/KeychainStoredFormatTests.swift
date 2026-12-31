@@ -172,7 +172,7 @@ extension KeychainRepositoryTests {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
         let key = PrivateKeyMaterial.make(suiteID)
-        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: true) }
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
