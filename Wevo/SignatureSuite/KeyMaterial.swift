@@ -1,0 +1,64 @@
+//
+//  KeyMaterial.swift
+//  Wevo
+//
+
+import CryptoKit
+import Foundation
+
+/// A public key and the suite it belongs to.
+nonisolated struct PublicKeyMaterial {
+    let suiteID: SignatureSuiteID
+    let rawBytes: Data
+
+    /// Derives the suite from the key string. Nil if no known suite can use the key.
+    ///
+    /// Never store or sign a string made again from this value: v1 signatures cover the original.
+    init?(_ publicKey: String) {
+        for id in SignatureSuiteID.allCases {
+            if let rawBytes = id.suite.rawPublicKey(from: publicKey) {
+                self.suiteID = id
+                self.rawBytes = rawBytes
+                return
+            }
+        }
+        return nil
+    }
+
+    /// First 16 bytes (128 bits) of SHA-256 of the raw key, as colon-separated hex.
+    ///
+    /// The fingerprint is the out-of-band anchor for verifying a contact's key, so it must be wide
+    /// enough that forging a key with a matching one is infeasible. 64 bits was brute-forceable.
+    var fingerprint: String {
+        SHA256.hash(data: rawBytes).prefix(16)
+            .map { String(format: "%02X", $0) }
+            .joined(separator: ":")
+    }
+
+    /// Throws if the signature is malformed.
+    func isValidSignature(_ signature: Data, for message: Data) throws -> Bool {
+        try suiteID.suite.isValidSignature(signature, for: message, rawPublicKey: rawBytes)
+    }
+}
+
+/// A private key and the suite it belongs to.
+///
+/// `bytes` is exactly what is stored. It is not checked here, so that an unreadable key can still
+/// be reported by the operation that needs it.
+nonisolated struct PrivateKeyMaterial: Equatable {
+    let suiteID: SignatureSuiteID
+    let bytes: Data
+
+    static func make(_ suiteID: SignatureSuiteID) -> PrivateKeyMaterial {
+        PrivateKeyMaterial(suiteID: suiteID, bytes: suiteID.suite.makePrivateKey())
+    }
+
+    /// The public key, as the string that is stored, sent and signed.
+    var publicKey: String {
+        get throws { try suiteID.suite.publicKey(ofPrivateKey: bytes) }
+    }
+
+    func signature(for message: Data) throws -> Data {
+        try suiteID.suite.signature(for: message, privateKey: bytes)
+    }
+}

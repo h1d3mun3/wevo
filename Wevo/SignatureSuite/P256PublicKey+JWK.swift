@@ -6,12 +6,12 @@
 import CryptoKit
 import Foundation
 
-private struct JWKPublicKeyFields: Decodable {
+nonisolated private struct JWKPublicKeyFields: Decodable {
     let x: String
     let y: String
 }
 
-extension P256.Signing.PublicKey {
+nonisolated extension P256.Signing.PublicKey {
     /// Converts a P-256 public key to a JWK JSON string
     var jwkString: String {
         let raw = rawRepresentation // 64 bytes: x (32) + y (32)
