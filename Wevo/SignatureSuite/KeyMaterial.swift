@@ -35,6 +35,12 @@ nonisolated struct PublicKeyMaterial {
             .joined(separator: ":")
     }
 
+    /// The fingerprint of a public key string. A string that is not a known key is shown by its first
+    /// characters instead.
+    static func fingerprintDisplay(for publicKey: String) -> String {
+        PublicKeyMaterial(publicKey)?.fingerprint ?? String(publicKey.prefix(16)) + "..."
+    }
+
     /// Throws if the signature is malformed.
     func isValidSignature(_ signature: Data, for message: Data) throws -> Bool {
         try suiteID.suite.isValidSignature(signature, for: message, rawPublicKey: rawBytes)

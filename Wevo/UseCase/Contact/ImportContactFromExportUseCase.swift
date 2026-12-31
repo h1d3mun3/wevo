@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import CryptoKit
 
 protocol ImportContactFromExportUseCase {
     func readFromFile(url: URL) throws -> ContactExportData
@@ -26,7 +25,7 @@ struct ImportContactFromExportUseCaseImpl: ImportContactFromExportUseCase {
             ContactExportData.self, from: data, supportedVersion: Self.supportedVersion, decoder: decoder
         )
         // Validate the untrusted file before it can be stored.
-        guard P256.Signing.PublicKey.fromJWKString(export.publicKey) != nil else {
+        guard PublicKeyMaterial(export.publicKey) != nil else {
             throw ImportFileError.unreadable
         }
         return export
