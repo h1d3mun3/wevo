@@ -114,6 +114,25 @@ struct EditSpaceViewModelTests {
         #expect(vm.selectedIdentity?.id == defaultID)
     }
 
+    @Test(arguments: [nil, KeychainError.unhandledError(status: -1)] as [KeychainError?])
+    func testDefaultIdentityThatCannotBeFoundIsKept(error: KeychainError?) async {
+        let space = makeSpace(defaultIdentityID: UUID())
+        let deps = MockDependencyContainer()
+        (deps.keychainRepository as! MockKeychainRepository).getAllIdentitiesError = error
+        let spaces = deps.spaceRepository as! MockSpaceRepository
+        spaces.fetchByIDResult = space
+
+        let vm = makeViewModel(space: space, deps: deps)
+        vm.loadIdentities()
+        #expect(vm.isDefaultIdentityMissing)
+        #expect(!vm.canSave)
+
+        vm.name = "New name"
+        await vm.saveChanges()
+        #expect(spaces.updatedSpace?.name == "New name")
+        #expect(spaces.updatedSpace?.defaultIdentityID == space.defaultIdentityID)
+    }
+
     @Test func testLoadIdentitiesSelectsNilWhenNoMatch() {
         let identity = Identity(id: UUID(), nickname: "Other", publicKey: "key")
         let space = makeSpace(defaultIdentityID: UUID())

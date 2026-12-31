@@ -51,7 +51,7 @@ private struct EditSpaceContent: View {
                             Text(identity.nickname)
                                 .font(.body)
                         } else {
-                            Text("None")
+                            Text(viewModel.isDefaultIdentityMissing ? "Not found on this device" : "None")
                                 .foregroundStyle(.tertiary)
                         }
                         Spacer()
