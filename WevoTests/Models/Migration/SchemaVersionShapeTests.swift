@@ -16,7 +16,9 @@ import SwiftData
 /// stores written by a released build stop opening and the app cannot launch.
 ///
 /// The expected hashes were read from stores written by the code of releases 1.0.0 and 3.0.0 (V3),
-/// and by the code just before this suite was added (V1 and V2, which no release writes).
+/// and by the code just before this suite was added (V1 and V2, which no release writes). V4 only
+/// adds entities, so the V3 hashes are repeated there. Those of the new entities were read from the
+/// first store written with them.
 /// **Do not update an expectation to make a test pass**: change the current models in a new
 /// schema version instead, and add an expectation for it here.
 ///
@@ -91,10 +93,63 @@ struct SchemaVersionShapeTests {
                 "ProposeSwiftData": proposeHash,
                 "ContactSwiftData": contactHash
             ]
+        ),
+        Expectation(
+            schema: SchemaV4.self,
+            version: "4.0.0",
+            shape: [contactShape, proposeShape, """
+                SpaceSwiftData
+                  createdAt: Date = now
+                  defaultIdentityID: Optional<UUID> = nil
+                  id: UUID = some UUID
+                  name: String = ""
+                  nodeURLs: Array<String> = [] options [transformable with Optional("NSSecureUnarchiveFromData")]
+                  orderIndex: Int = 0
+                  updatedAt: Date = now
+                TaggedContact
+                  createdAt: Date = now
+                  id: UUID = some UUID
+                  nickname: String = ""
+                  publicKey: String = ""
+                  suiteID: String = ""
+                TaggedPropose
+                  counterpartyDissolveSignature: Optional<String> = nil
+                  counterpartyDissolveTimestamp: Optional<String> = nil
+                  counterpartyHonorSignature: Optional<String> = nil
+                  counterpartyHonorTimestamp: Optional<String> = nil
+                  counterpartyPartSignature: Optional<String> = nil
+                  counterpartyPartTimestamp: Optional<String> = nil
+                  counterpartyPublicKey: String = ""
+                  counterpartySignSignature: Optional<String> = nil
+                  counterpartySignTimestamp: Optional<String> = nil
+                  createdAt: Date = now
+                  creatorDissolveSignature: Optional<String> = nil
+                  creatorDissolveTimestamp: Optional<String> = nil
+                  creatorHonorSignature: Optional<String> = nil
+                  creatorHonorTimestamp: Optional<String> = nil
+                  creatorPartSignature: Optional<String> = nil
+                  creatorPartTimestamp: Optional<String> = nil
+                  creatorPublicKey: String = ""
+                  creatorSignature: String = ""
+                  id: UUID = some UUID
+                  message: String = ""
+                  payloadHash: String = ""
+                  signatureVersion: Int = 0
+                  spaceID: UUID = some UUID
+                  suiteID: String = ""
+                  updatedAt: Date = now
+                """].joined(separator: "\n"),
+            hashes: [
+                "SpaceSwiftData": "R+x3+tykfcfitQZOjqNAIBUYMH5Afb5K0bl/faOmQuc=",
+                "ProposeSwiftData": proposeHash,
+                "ContactSwiftData": contactHash,
+                "TaggedPropose": "2CoxzWhnpcJroNg/TBlNKFTD7kkhd10zgh5fJiXdc/8=",
+                "TaggedContact": "bik1wpAHA2DQsu7ZAEg8fqRDlhZ+o4chs0hgC1bSBT4="
+            ]
         )
     ]
 
-    // Propose and Contact have the same shape in V1, V2 and V3.
+    // Propose and Contact have the same shape in every version.
     private static let proposeHash = "SohOuXVK0uGH4dWfozcpPhfBN0pNJrEOg/YcLeSAXf0="
     private static let contactHash = "nyB6ZRQDwPKP31m3hnhd9mWB5ZSpad3j3y/ccWJ7s4s="
 

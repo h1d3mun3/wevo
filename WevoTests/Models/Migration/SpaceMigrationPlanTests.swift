@@ -53,9 +53,9 @@ struct SpaceMigrationPlanTests {
         try context.save()
     }
 
-    /// Opens the store at `url` at V3 through the full migration plan, exactly as the app does.
+    /// Opens the store at `url` through the full migration plan, exactly as the app does.
     private func openMigrated(at url: URL) throws -> ModelContainer {
-        let schema = Schema(versionedSchema: SchemaV3.self)
+        let schema = WevoApp.schema
         return try ModelContainer(
             for: schema,
             migrationPlan: SpaceMigrationPlan.self,
@@ -245,12 +245,13 @@ struct SpaceMigrationPlanTests {
 
     private let proposeID = UUID()
     private let spaceID = UUID()
+    private let identityID = UUID()
     private let contactID = UUID()
     private let createdAt = Date(timeIntervalSince1970: 1_700_000_000)
     private let updatedAt = Date(timeIntervalSince1970: 1_700_000_001)
 
     /// Each version has its own Propose and Contact class, so a field missing from one of them
-    /// would be dropped on the way to V3.
+    /// would be dropped on the way to the newest version.
     @Test func testV1ProposeAndContactKeepEveryField() throws {
         try withTemporaryStore { url in
             try seed(SchemaV1.self, at: url) { context in
@@ -332,6 +333,85 @@ struct SpaceMigrationPlanTests {
             }
 
             try expectMigratedProposeAndContact(at: url)
+        }
+    }
+
+    /// Separate from the test, so that the store is closed when it is opened again.
+    private func writeReleasedV3Store(at url: URL) throws {
+        // Releases listed the models without a version, so the store records 1.0.0.
+        let schema = Schema([
+            SchemaV3.SpaceSwiftData.self, SchemaV3.ProposeSwiftData.self, SchemaV3.ContactSwiftData.self
+        ])
+        let container = try ModelContainer(
+            for: schema, configurations: [configuration(url: url, schema: schema)]
+        )
+        let context = ModelContext(container)
+        context.insert(SchemaV3.SpaceSwiftData(
+            id: spaceID, name: "Home", nodeURLs: ["https://a.example.com", "https://b.example.com"],
+            defaultIdentityID: identityID, orderIndex: 3, createdAt: createdAt, updatedAt: updatedAt
+        ))
+        context.insert(SchemaV3.SpaceSwiftData(
+            id: UUID(), name: "Local", nodeURLs: [],
+            defaultIdentityID: nil, orderIndex: 4, createdAt: createdAt, updatedAt: updatedAt
+        ))
+        context.insert(SchemaV3.ProposeSwiftData(
+            id: proposeID, message: "message", payloadHash: "payloadHash", spaceID: spaceID,
+            creatorPublicKey: "creatorPublicKey", creatorSignature: "creatorSignature",
+            counterpartyPublicKey: "counterpartyPublicKey",
+            counterpartySignSignature: "counterpartySignSignature",
+            counterpartySignTimestamp: "counterpartySignTimestamp",
+            counterpartyHonorSignature: "counterpartyHonorSignature",
+            counterpartyHonorTimestamp: "counterpartyHonorTimestamp",
+            counterpartyPartSignature: "counterpartyPartSignature",
+            counterpartyPartTimestamp: "counterpartyPartTimestamp",
+            creatorHonorSignature: "creatorHonorSignature",
+            creatorHonorTimestamp: "creatorHonorTimestamp",
+            creatorPartSignature: "creatorPartSignature",
+            creatorPartTimestamp: "creatorPartTimestamp",
+            creatorDissolveSignature: "creatorDissolveSignature",
+            creatorDissolveTimestamp: "creatorDissolveTimestamp",
+            counterpartyDissolveSignature: "counterpartyDissolveSignature",
+            counterpartyDissolveTimestamp: "counterpartyDissolveTimestamp",
+            signatureVersion: 7, createdAt: createdAt, updatedAt: updatedAt
+        ))
+        context.insert(SchemaV3.ContactSwiftData(
+            id: contactID, nickname: "nickname", publicKey: "publicKey", createdAt: createdAt
+        ))
+        try context.save()
+    }
+
+    /// The store that every App Store release so far has written. If it does not open, the app cannot
+    /// launch, so this one is made exactly as those releases made it and opened as the app opens it.
+    @Test func testReleasedV3StoreOpensWithTheSameContents() throws {
+        try withTemporaryStore { url in
+            try writeReleasedV3Store(at: url)
+
+            // Twice: the first open migrates the store, and the second finds it migrated.
+            for _ in 1...2 {
+                try expectMigratedProposeAndContact(at: url)
+
+                let context = ModelContext(try openMigrated(at: url))
+                let spaces = try context.fetch(FetchDescriptor<SpaceSwiftData>(sortBy: [SortDescriptor(\.orderIndex)]))
+                #expect(spaces.map(\.name) == ["Home", "Local"])
+                #expect(spaces.map(\.nodeURLs) == [["https://a.example.com", "https://b.example.com"], []])
+                #expect(spaces.map(\.defaultIdentityID) == [identityID, nil])
+                #expect(spaces.map(\.orderIndex) == [3, 4])
+                #expect(spaces.map(\.createdAt) == [createdAt, createdAt])
+                #expect(spaces.map(\.updatedAt) == [updatedAt, updatedAt])
+                #expect(spaces.first?.id == spaceID)
+
+                #expect(try context.fetchCount(FetchDescriptor<TaggedPropose>()) == 0)
+                #expect(try context.fetchCount(FetchDescriptor<TaggedContact>()) == 0)
+            }
+
+            // The new tables can be written to, and the old records stay beside them.
+            let context = ModelContext(try openMigrated(at: url))
+            context.insert(TaggedContact(
+                id: UUID(), suiteID: "future-v1", nickname: "Bob", publicKey: "future key", createdAt: createdAt
+            ))
+            try context.save()
+            #expect(try context.fetchCount(FetchDescriptor<TaggedContact>()) == 1)
+            #expect(try context.fetchCount(FetchDescriptor<ContactSwiftData>()) == 1)
         }
     }
 
