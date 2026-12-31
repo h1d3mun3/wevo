@@ -124,6 +124,9 @@ final class KeychainRepositoryImpl: KeychainRepository {
     /// that this version does not know.
     func createTaggedIdentity(id: UUID, nickname: String, publicKey: String, suite: String, privateKey: Data) throws {
         try requireNoItem(in: KeychainItems(service: p256MetadataService), id: id)
+        // Metadata can sync before its key. A key added and then rolled back here could sync and
+        // remove that one on the other devices, so write nothing.
+        try requireNoItem(in: taggedMetadataItems, id: id)
 
         let encoder = JSONEncoder()
         let metadata = try encoder.encode(TaggedMetadata(id: id, nickname: nickname, publicKey: publicKey, suite: suite))
