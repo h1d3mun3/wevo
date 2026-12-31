@@ -40,8 +40,8 @@ struct CreateProposeViewModelTests {
     @Test func testCanSaveFalseWhenMessageEmpty() {
         let vm = makeViewModel()
         vm.message = ""
-        vm.selectedContact = Contact(id: UUID(), nickname: "Alice", publicKey: "aliceKey", createdAt: .now)
-        vm.selectedIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.selectedContact = Contact(id: UUID(), nickname: "Alice", publicKey: testKey("aliceKey"), createdAt: .now)
+        vm.selectedIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         #expect(vm.canSave == false)
     }
 
@@ -49,14 +49,14 @@ struct CreateProposeViewModelTests {
         let vm = makeViewModel()
         vm.message = "hello"
         vm.selectedContact = nil
-        vm.selectedIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.selectedIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         #expect(vm.canSave == false)
     }
 
     @Test func testCanSaveFalseWhenNoIdentity() {
         let vm = makeViewModel()
         vm.message = "hello"
-        vm.selectedContact = Contact(id: UUID(), nickname: "Alice", publicKey: "aliceKey", createdAt: .now)
+        vm.selectedContact = Contact(id: UUID(), nickname: "Alice", publicKey: testKey("aliceKey"), createdAt: .now)
         vm.selectedIdentity = nil
         #expect(vm.canSave == false)
     }
@@ -64,8 +64,8 @@ struct CreateProposeViewModelTests {
     @Test func testCanSaveFalseWhenSaving() {
         let vm = makeViewModel()
         vm.message = "hello"
-        vm.selectedContact = Contact(id: UUID(), nickname: "Alice", publicKey: "aliceKey", createdAt: .now)
-        vm.selectedIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.selectedContact = Contact(id: UUID(), nickname: "Alice", publicKey: testKey("aliceKey"), createdAt: .now)
+        vm.selectedIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         vm.isSaving = true
         #expect(vm.canSave == false)
     }
@@ -73,8 +73,8 @@ struct CreateProposeViewModelTests {
     @Test func testCanSaveTrueWhenAllSet() {
         let vm = makeViewModel()
         vm.message = "hello"
-        vm.selectedContact = Contact(id: UUID(), nickname: "Alice", publicKey: "aliceKey", createdAt: .now)
-        vm.selectedIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.selectedContact = Contact(id: UUID(), nickname: "Alice", publicKey: testKey("aliceKey"), createdAt: .now)
+        vm.selectedIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         #expect(vm.canSave == true)
     }
 
@@ -83,7 +83,7 @@ struct CreateProposeViewModelTests {
     @Test func testLoadIdentitiesSelectsDefaultIdentity() {
         let defaultID = UUID()
         let defaultIdentity = Identity(id: defaultID, nickname: "Default", publicKey: "defaultKey")
-        let other = Identity(id: UUID(), nickname: "Other", publicKey: "otherKey")
+        let other = Identity(id: UUID(), nickname: "Other", publicKey: testKey("otherKey"))
         let space = makeSpace(defaultIdentityID: defaultID)
 
         let deps = MockDependencyContainer()

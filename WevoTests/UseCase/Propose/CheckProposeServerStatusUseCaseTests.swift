@@ -11,8 +11,8 @@ import Foundation
 
 struct CheckProposeServerStatusUseCaseTests {
 
-    private let creatorPublicKey = "creatorKey"
-    private let counterpartyPublicKey = "counterpartyKey"
+    private let creatorPublicKey = testKey("creatorKey")
+    private let counterpartyPublicKey = testKey("counterpartyKey")
 
     /// Verifies every signature (default returns true); a rejection test overrides it.
     private let mockKeychain = MockKeychainRepository()
@@ -404,7 +404,7 @@ struct CheckProposeServerStatusUseCaseTests {
         let useCase = CheckProposeServerStatusUseCaseImpl(keychainRepository: mockKeychain, apiClient: mockAPI)
 
         // Act: query with a key that is neither creator nor counterparty
-        let result = try await useCase.execute(propose: propose, serverURLs: ["https://example.com"], myPublicKey: "unrelatedKey")
+        let result = try await useCase.execute(propose: propose, serverURLs: ["https://example.com"], myPublicKey: testKey("unrelatedKey"))
 
         // Assert: unrelated key reports unsigned
         #expect(result.myHonorSigned == false)

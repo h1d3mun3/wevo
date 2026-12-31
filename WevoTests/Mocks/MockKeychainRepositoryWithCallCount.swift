@@ -19,7 +19,7 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         set { base.verifySignatureError = newValue }
     }
 
-    func createIdentity(id: UUID, nickname: String, privateKey: Data) throws {
+    func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
         try base.createIdentity(id: id, nickname: nickname, privateKey: privateKey)
     }
 
@@ -31,7 +31,7 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.getIdentity(id: id)
     }
 
-    func getPrivateKey(id: UUID) throws -> Data {
+    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
         try base.getPrivateKey(id: id)
     }
 

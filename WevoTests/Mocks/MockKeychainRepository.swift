@@ -15,7 +15,7 @@ class MockKeychainRepository: KeychainRepository {
     var createIdentityError: Error?
     var createdIdentityID: UUID?
     var createdNickname: String?
-    var createdPrivateKey: Data?
+    var createdPrivateKey: PrivateKeyMaterial?
 
     // MARK: - getAllIdentities
     var getAllIdentitiesResult: [Identity] = []
@@ -27,7 +27,7 @@ class MockKeychainRepository: KeychainRepository {
     var getIdentityCalledWithID: UUID?
 
     // MARK: - getPrivateKey
-    var getPrivateKeyResult: Data?
+    var getPrivateKeyResult: PrivateKeyMaterial?
     var getPrivateKeyError: Error?
 
     // MARK: - updateNickname
@@ -65,7 +65,7 @@ class MockKeychainRepository: KeychainRepository {
 
     // MARK: - Protocol Implementation
 
-    func createIdentity(id: UUID, nickname: String, privateKey: Data) throws {
+    func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
         createIdentityCalled = true
         createIdentityCallCount += 1
         createdIdentityID = id
@@ -95,7 +95,7 @@ class MockKeychainRepository: KeychainRepository {
         return result
     }
 
-    func getPrivateKey(id: UUID) throws -> Data {
+    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
         if let error = getPrivateKeyError {
             throw error
         }

@@ -17,12 +17,12 @@ struct CreateContactUseCaseTests {
         let useCase = CreateContactUseCaseImpl(contactRepository: mockRepository)
 
         // Act
-        try useCase.execute(nickname: "Alice", publicKey: "pk1")
+        try useCase.execute(nickname: "Alice", publicKey: testKey("pk1"))
 
         // Assert
         #expect(mockRepository.createCalled == true)
         #expect(mockRepository.createdContact?.nickname == "Alice")
-        #expect(mockRepository.createdContact?.publicKey == "pk1")
+        #expect(mockRepository.createdContact?.publicKey == testKey("pk1"))
     }
 
     @Test func testTrimsNicknameAndPublicKey() throws {
@@ -31,11 +31,11 @@ struct CreateContactUseCaseTests {
         let useCase = CreateContactUseCaseImpl(contactRepository: mockRepository)
 
         // Act
-        try useCase.execute(nickname: "  Alice  ", publicKey: "  pk1  ")
+        try useCase.execute(nickname: "  Alice  ", publicKey: "  \(testKey("pk1"))  ")
 
         // Assert
         #expect(mockRepository.createdContact?.nickname == "Alice")
-        #expect(mockRepository.createdContact?.publicKey == "pk1")
+        #expect(mockRepository.createdContact?.publicKey == testKey("pk1"))
     }
 
     @Test func testAssignsNewID() throws {
@@ -44,7 +44,7 @@ struct CreateContactUseCaseTests {
         let useCase = CreateContactUseCaseImpl(contactRepository: mockRepository)
 
         // Act
-        try useCase.execute(nickname: "Alice", publicKey: "pk1")
+        try useCase.execute(nickname: "Alice", publicKey: testKey("pk1"))
 
         // Assert
         #expect(mockRepository.createdContact?.id != nil)
@@ -58,7 +58,7 @@ struct CreateContactUseCaseTests {
 
         // Act & Assert
         #expect(throws: NSError.self) {
-            try useCase.execute(nickname: "Alice", publicKey: "pk1")
+            try useCase.execute(nickname: "Alice", publicKey: testKey("pk1"))
         }
         #expect(mockRepository.createCalled == false)
     }
@@ -71,7 +71,7 @@ struct CreateContactUseCaseTests {
 
         // Act & Assert
         #expect(throws: NSError.self) {
-            try useCase.execute(nickname: "Alice", publicKey: "pk1")
+            try useCase.execute(nickname: "Alice", publicKey: testKey("pk1"))
         }
     }
 
@@ -79,13 +79,13 @@ struct CreateContactUseCaseTests {
         // Arrange
         let mockRepository = MockContactRepository()
         mockRepository.fetchAllResult = [
-            Contact(id: UUID(), nickname: "Alice", publicKey: "pk1", createdAt: .now)
+            Contact(id: UUID(), nickname: "Alice", publicKey: testKey("pk1"), createdAt: .now)
         ]
         let useCase = CreateContactUseCaseImpl(contactRepository: mockRepository)
 
         // Act & Assert
         #expect(throws: CreateContactUseCaseError.self) {
-            try useCase.execute(nickname: "Bob", publicKey: "pk1")
+            try useCase.execute(nickname: "Bob", publicKey: testKey("pk1"))
         }
         #expect(mockRepository.createCalled == false)
     }
@@ -94,13 +94,13 @@ struct CreateContactUseCaseTests {
         // Arrange
         let mockRepository = MockContactRepository()
         mockRepository.fetchAllResult = [
-            Contact(id: UUID(), nickname: "Alice", publicKey: "pk1", createdAt: .now)
+            Contact(id: UUID(), nickname: "Alice", publicKey: testKey("pk1"), createdAt: .now)
         ]
         let useCase = CreateContactUseCaseImpl(contactRepository: mockRepository)
 
         // Act & Assert
         #expect(throws: CreateContactUseCaseError.self) {
-            try useCase.execute(nickname: "Bob", publicKey: "  pk1  ")
+            try useCase.execute(nickname: "Bob", publicKey: "  \(testKey("pk1"))  ")
         }
     }
 }

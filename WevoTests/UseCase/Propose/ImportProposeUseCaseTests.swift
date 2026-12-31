@@ -15,9 +15,9 @@ struct ImportProposeUseCaseTests {
         id: UUID = UUID(),
         spaceID: UUID = UUID(),
         message: String = "Test message",
-        creatorPublicKey: String = "creatorPubKey",
+        creatorPublicKey: String = testKey("creatorPubKey"),
         creatorSignature: String = "creatorSig",
-        counterpartyPublicKey: String = "counterpartyPubKey",
+        counterpartyPublicKey: String = testKey("counterpartyPubKey"),
         counterpartySignSignature: String? = nil,
         counterpartySignTimestamp: String? = nil,
         counterpartyHonorSignature: String? = nil,
@@ -185,9 +185,9 @@ struct ImportProposeUseCaseTests {
         // forgery attempt: its signatures validate against the attacker's key, not the real one.
         let mock = MockProposeRepository()
         let proposeID = UUID()
-        mock.fetchByIDResult = makePropose(id: proposeID, creatorPublicKey: "realCreator")
+        mock.fetchByIDResult = makePropose(id: proposeID, creatorPublicKey: testKey("realCreator"))
         let useCase = makeUseCase(proposeRepository: mock)
-        let incoming = makePropose(id: proposeID, creatorPublicKey: "attackerCreator")
+        let incoming = makePropose(id: proposeID, creatorPublicKey: testKey("attackerCreator"))
 
         #expect(throws: ImportProposeUseCaseError.conflictingProposeIdentity) {
             try useCase.execute(propose: incoming, spaceID: UUID())
@@ -198,9 +198,9 @@ struct ImportProposeUseCaseTests {
     @Test func testMergeRejectsMismatchedCounterpartyKey() throws {
         let mock = MockProposeRepository()
         let proposeID = UUID()
-        mock.fetchByIDResult = makePropose(id: proposeID, counterpartyPublicKey: "realCounterparty")
+        mock.fetchByIDResult = makePropose(id: proposeID, counterpartyPublicKey: testKey("realCounterparty"))
         let useCase = makeUseCase(proposeRepository: mock)
-        let incoming = makePropose(id: proposeID, counterpartyPublicKey: "attackerCounterparty")
+        let incoming = makePropose(id: proposeID, counterpartyPublicKey: testKey("attackerCounterparty"))
 
         #expect(throws: ImportProposeUseCaseError.conflictingProposeIdentity) {
             try useCase.execute(propose: incoming, spaceID: UUID())

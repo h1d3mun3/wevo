@@ -49,7 +49,7 @@ struct ImportIdentityFromExportUseCaseTests {
         #expect(mockKeychainRepository.createIdentityCalled)
         #expect(mockKeychainRepository.createdIdentityID == export.id)
         #expect(mockKeychainRepository.createdNickname == export.nickname)
-        #expect(mockKeychainRepository.createdPrivateKey == priv)
+        #expect(mockKeychainRepository.createdPrivateKey == PrivateKeyMaterial(suiteID: .p256V1, bytes: priv))
     }
 
     @Test("Wrong passphrase fails with decryptionFailed and does not import")

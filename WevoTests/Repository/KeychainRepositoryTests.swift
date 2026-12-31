@@ -5,7 +5,6 @@
 
 import Testing
 import Foundation
-import CryptoKit
 @testable import Wevo
 
 @Suite(.serialized)
@@ -15,8 +14,8 @@ struct KeychainRepositoryTests {
         KeychainRepositoryImpl()
     }
 
-    private func makePrivateKey() -> P256.Signing.PrivateKey {
-        P256.Signing.PrivateKey()
+    private func makePrivateKey() -> PrivateKeyMaterial {
+        .make(.p256V1)
     }
 
     /// Helper to clean up Keychain after tests
@@ -35,7 +34,7 @@ struct KeychainRepositoryTests {
 
         defer { cleanUp(repo: repo, ids: [id]) }
 
-        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key.rawRepresentation)
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
         let identity = try repo.getIdentity(id: id)
         #expect(identity.id == id)
@@ -50,10 +49,10 @@ struct KeychainRepositoryTests {
 
         defer { cleanUp(repo: repo, ids: [id]) }
 
-        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key.rawRepresentation)
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
         #expect(throws: KeychainError.self) {
-            try repo.createIdentity(id: id, nickname: "Alice", privateKey: key.rawRepresentation)
+            try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
         }
     }
 
@@ -68,8 +67,8 @@ struct KeychainRepositoryTests {
 
         defer { cleanUp(repo: repo, ids: [id1, id2]) }
 
-        try repo.createIdentity(id: id1, nickname: "Alice", privateKey: key1.rawRepresentation)
-        try repo.createIdentity(id: id2, nickname: "Bob", privateKey: key2.rawRepresentation)
+        try repo.createIdentity(id: id1, nickname: "Alice", privateKey: key1)
+        try repo.createIdentity(id: id2, nickname: "Bob", privateKey: key2)
 
         let all = try repo.getAllIdentities()
         let ids = all.map(\.id)
@@ -97,10 +96,10 @@ struct KeychainRepositoryTests {
 
         defer { cleanUp(repo: repo, ids: [id]) }
 
-        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key.rawRepresentation)
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
         let retrievedKey = try repo.getPrivateKey(id: id)
-        #expect(retrievedKey == key.rawRepresentation)
+        #expect(retrievedKey == key)
     }
 
     @Test func testGetPrivateKeyThrowsWhenNotFound() throws {
@@ -120,7 +119,7 @@ struct KeychainRepositoryTests {
 
         defer { cleanUp(repo: repo, ids: [id]) }
 
-        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key.rawRepresentation)
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
         try repo.updateNickname(id: id, newNickname: "Bob")
 
         let identity = try repo.getIdentity(id: id)
@@ -142,7 +141,7 @@ struct KeychainRepositoryTests {
         let id = UUID()
         let key = makePrivateKey()
 
-        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key.rawRepresentation)
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
         try repo.deleteIdentityKey(id: id)
 
         #expect(throws: KeychainError.self) {
@@ -155,7 +154,7 @@ struct KeychainRepositoryTests {
         let id = UUID()
         let key = makePrivateKey()
 
-        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key.rawRepresentation)
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
         try repo.deleteIdentityKey(id: id)
 
         #expect(throws: KeychainError.self) {
@@ -172,8 +171,8 @@ struct KeychainRepositoryTests {
         let key1 = makePrivateKey()
         let key2 = makePrivateKey()
 
-        try repo.createIdentity(id: id1, nickname: "Alice", privateKey: key1.rawRepresentation)
-        try repo.createIdentity(id: id2, nickname: "Bob", privateKey: key2.rawRepresentation)
+        try repo.createIdentity(id: id1, nickname: "Alice", privateKey: key1)
+        try repo.createIdentity(id: id2, nickname: "Bob", privateKey: key2)
 
         try repo.deleteAllIdentityKeys()
 
@@ -195,13 +194,13 @@ struct KeychainRepositoryTests {
 
         defer { cleanUp(repo: repo, ids: [id]) }
 
-        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key.rawRepresentation)
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
         let message = "Hello, World!"
         let signature = try repo.signMessage(message, withIdentityId: id)
 
         // Verify using JWK public key string
-        let publicKeyString = key.publicKey.jwkString
+        let publicKeyString = try key.publicKey
         let isValid = try repo.verifySignature(signature, for: message, withPublicKeyString: publicKeyString)
 
         #expect(isValid)
@@ -214,11 +213,11 @@ struct KeychainRepositoryTests {
 
         defer { cleanUp(repo: repo, ids: [id]) }
 
-        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key.rawRepresentation)
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
         let signature = try repo.signMessage("original", withIdentityId: id)
 
-        let publicKeyString = key.publicKey.jwkString
+        let publicKeyString = try key.publicKey
         let isValid = try repo.verifySignature(signature, for: "tampered", withPublicKeyString: publicKeyString)
 
         #expect(!isValid)
@@ -232,12 +231,12 @@ struct KeychainRepositoryTests {
 
         defer { cleanUp(repo: repo, ids: [id]) }
 
-        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key.rawRepresentation)
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
         let message = "Hello"
         let signature = try repo.signMessage(message, withIdentityId: id)
 
-        let wrongPublicKeyString = wrongKey.publicKey.jwkString
+        let wrongPublicKeyString = try wrongKey.publicKey
         let isValid = try repo.verifySignature(signature, for: message, withPublicKeyString: wrongPublicKeyString)
 
         #expect(!isValid)
@@ -260,7 +259,7 @@ struct KeychainRepositoryTests {
 
         defer { cleanUp(repo: repo, ids: [id]) }
 
-        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key.rawRepresentation)
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
         try repo.migrateKey(id: id)
 
         let identity = try repo.getIdentity(id: id)
@@ -268,6 +267,6 @@ struct KeychainRepositoryTests {
         #expect(identity.nickname == "Alice")
 
         let retrievedKey = try repo.getPrivateKey(id: id)
-        #expect(retrievedKey == key.rawRepresentation)
+        #expect(retrievedKey == key)
     }
 }

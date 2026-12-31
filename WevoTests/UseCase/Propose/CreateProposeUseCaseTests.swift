@@ -11,7 +11,7 @@ import Foundation
 
 struct CreateProposeUseCaseTests {
 
-    private let counterpartyPublicKey = "counterpartyPubKey123"
+    private let counterpartyPublicKey = testKey("counterpartyPubKey123")
 
     @Test func testCreatesAndSavesPropose() async throws {
         // Arrange
@@ -21,7 +21,7 @@ struct CreateProposeUseCaseTests {
 
         let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: "pubkey123")
+        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test Space", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
         mockKeychain.getIdentityResult = testIdentity
@@ -53,7 +53,7 @@ struct CreateProposeUseCaseTests {
 
         let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: "pubkey123")
+        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
         mockKeychain.getIdentityResult = testIdentity
@@ -70,7 +70,7 @@ struct CreateProposeUseCaseTests {
         try await useCase.execute(identityID: identityID, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
 
         // Assert: creatorPublicKey and counterpartyPublicKey are correctly set
-        #expect(mockPropose.createdPropose?.creatorPublicKey == "pubkey123")
+        #expect(mockPropose.createdPropose?.creatorPublicKey == testKey("pubkey123"))
         #expect(mockPropose.createdPropose?.counterpartyPublicKey == counterpartyPublicKey)
         #expect(mockPropose.createdPropose?.counterpartySignSignature == nil)
     }
@@ -83,7 +83,7 @@ struct CreateProposeUseCaseTests {
 
         let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: "pubkey123")
+        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
         mockKeychain.getIdentityResult = testIdentity
@@ -111,7 +111,7 @@ struct CreateProposeUseCaseTests {
 
         let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: "pubkey123")
+        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
         mockKeychain.getIdentityResult = testIdentity
@@ -131,7 +131,7 @@ struct CreateProposeUseCaseTests {
         #expect(mockKeychain.signMessageCalledWithIdentityID == identityID)
         let signedMessage = mockKeychain.signMessageCalledWithMessage ?? ""
         #expect(signedMessage.hasPrefix("proposed."))
-        #expect(signedMessage.contains("pubkey123"))  // creatorPublicKey embedded in message
+        #expect(signedMessage.contains(testKey("pubkey123")))  // creatorPublicKey embedded in message
         #expect(signedMessage.contains(counterpartyPublicKey))
     }
 
@@ -143,7 +143,7 @@ struct CreateProposeUseCaseTests {
 
         let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: "pubkey123")
+        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
         mockKeychain.getIdentityResult = testIdentity
@@ -190,7 +190,7 @@ struct CreateProposeUseCaseTests {
         let mockPropose = MockProposeRepository()
 
         let identityID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: "pubkey123")
+        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
         mockKeychain.getIdentityResult = testIdentity
         mockSpace.fetchByIDError = NSError(domain: "Test", code: -1)
 
@@ -214,7 +214,7 @@ struct CreateProposeUseCaseTests {
 
         let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: "pubkey123")
+        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
         mockKeychain.getIdentityResult = testIdentity
@@ -241,7 +241,7 @@ struct CreateProposeUseCaseTests {
 
         let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: "pubkey123")
+        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
         mockKeychain.getIdentityResult = testIdentity
@@ -269,7 +269,7 @@ struct CreateProposeUseCaseTests {
 
         let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: "pubkey123")
+        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "not a valid url", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
         mockKeychain.getIdentityResult = testIdentity

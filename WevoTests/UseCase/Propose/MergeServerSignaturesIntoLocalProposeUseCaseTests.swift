@@ -18,14 +18,14 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
     /// Helper to generate a test Propose
     private func makePropose(
         id: UUID = UUID(),
-        counterpartyPublicKey: String = "counterpartyKey",
+        counterpartyPublicKey: String = testKey("counterpartyKey"),
         counterpartySignSignature: String? = nil
     ) -> Propose {
         Propose(
             id: id,
             spaceID: UUID(),
             message: "test",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
             counterpartyPublicKey: counterpartyPublicKey,
             counterpartySignSignature: counterpartySignSignature,
@@ -37,7 +37,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
     /// Helper to generate a test HashedPropose
     private func makeServerPropose(
         proposeID: UUID,
-        counterpartyPublicKey: String = "counterpartyKey",
+        counterpartyPublicKey: String = testKey("counterpartyKey"),
         signSignature: String? = "serverSig123",
         signTimestamp: String? = "2026-01-02T00:00:00Z"
     ) -> HashedPropose {
@@ -53,7 +53,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         return HashedPropose(
             id: proposeID,
             contentHash: "hash",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
             counterparties: [counterparty],
             status: .signed,
@@ -116,7 +116,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         // Arrange
         let mockRepository = MockProposeRepository()
         let proposeID = UUID()
-        let existingPropose = makePropose(id: proposeID, counterpartyPublicKey: "cpartyKey", counterpartySignSignature: nil)
+        let existingPropose = makePropose(id: proposeID, counterpartyPublicKey: testKey("cpartyKey"), counterpartySignSignature: nil)
         mockRepository.fetchByIDResult = existingPropose
 
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: mockRepository, keychainRepository: mockKeychain)
@@ -124,12 +124,12 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         // Act
         try useCase.execute(
             proposeID: proposeID,
-            serverPropose: makeServerPropose(proposeID: proposeID, counterpartyPublicKey: "cpartyKey")
+            serverPropose: makeServerPropose(proposeID: proposeID, counterpartyPublicKey: testKey("cpartyKey"))
         )
 
         // Assert: other fields are preserved
         #expect(mockRepository.updatedPropose?.id == proposeID)
-        #expect(mockRepository.updatedPropose?.counterpartyPublicKey == "cpartyKey")
+        #expect(mockRepository.updatedPropose?.counterpartyPublicKey == testKey("cpartyKey"))
         #expect(mockRepository.updatedPropose?.message == "test")
     }
 
@@ -169,9 +169,9 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
             id: proposeID,
             spaceID: UUID(),
             message: "test",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
-            counterpartyPublicKey: "counterpartyKey",
+            counterpartyPublicKey: testKey("counterpartyKey"),
             counterpartySignSignature: "signSig",
             counterpartyHonorSignature: "localHonorSig",
             counterpartyHonorTimestamp: "2026-03-01T00:00:00Z",
@@ -186,10 +186,10 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let serverPropose = HashedPropose(
             id: proposeID,
             contentHash: "hash",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
             counterparties: [ProposeCounterparty(
-                publicKey: "counterpartyKey",
+                publicKey: testKey("counterpartyKey"),
                 signSignature: "signSig",
                 signTimestamp: "2026-02-01T00:00:00Z",
                 honorSignature: nil,
@@ -222,9 +222,9 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
             id: proposeID,
             spaceID: UUID(),
             message: "test",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
-            counterpartyPublicKey: "counterpartyKey",
+            counterpartyPublicKey: testKey("counterpartyKey"),
             counterpartySignSignature: "signSig",
             counterpartyPartSignature: "localPartSig",
             counterpartyPartTimestamp: "2026-03-01T00:00:00Z",
@@ -239,10 +239,10 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let serverPropose = HashedPropose(
             id: proposeID,
             contentHash: "hash",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
             counterparties: [ProposeCounterparty(
-                publicKey: "counterpartyKey",
+                publicKey: testKey("counterpartyKey"),
                 signSignature: "signSig",
                 signTimestamp: "2026-02-01T00:00:00Z",
                 honorSignature: nil,
@@ -274,9 +274,9 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
             id: proposeID,
             spaceID: UUID(),
             message: "test",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
-            counterpartyPublicKey: "counterpartyKey",
+            counterpartyPublicKey: testKey("counterpartyKey"),
             creatorDissolveSignature: "creatorDissolveSig",
             creatorDissolveTimestamp: "2026-03-01T00:00:00Z",
             createdAt: .now,
@@ -287,7 +287,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let serverPropose = HashedPropose(
             id: proposeID,
             contentHash: "hash",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
             counterparties: [],
             creatorDissolveSignature: nil,
@@ -311,9 +311,9 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
             id: proposeID,
             spaceID: UUID(),
             message: "test",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
-            counterpartyPublicKey: "counterpartyKey",
+            counterpartyPublicKey: testKey("counterpartyKey"),
             signatureVersion: 2,
             createdAt: .now,
             updatedAt: .now
@@ -338,10 +338,10 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let serverPropose = HashedPropose(
             id: proposeID,
             contentHash: "hash",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
             counterparties: [ProposeCounterparty(
-                publicKey: "counterpartyKey",
+                publicKey: testKey("counterpartyKey"),
                 signSignature: "serverSig123",
                 signTimestamp: "2026-01-02T00:00:00Z",
                 honorSignature: "serverHonorSig",
@@ -396,7 +396,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let mockRepository = MockProposeRepository()
         let local = Propose(
             id: proposeID, spaceID: UUID(), message: "test",
-            creatorPublicKey: "creatorKey", creatorSignature: "creatorSig",
+            creatorPublicKey: testKey("creatorKey"), creatorSignature: "creatorSig",
             counterpartyPublicKey: cpJWK, counterpartySignSignature: nil,
             createdAt: .now, updatedAt: .now
         )

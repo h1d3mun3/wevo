@@ -7,13 +7,12 @@
 
 import Foundation
 import Security
-import CryptoKit
 
 /// Information for the IdentityKey stored in the Keychain
 private struct IdentityKeyChainItem {
     let id: UUID
     let nickname: String
-    let privateKey: Data
+    let privateKey: PrivateKeyMaterial
     let publicKey: String // JWK string
 }
 
@@ -34,10 +33,10 @@ enum KeychainError: Error, Equatable {
 }
 
 protocol KeychainRepository {
-    func createIdentity(id: UUID, nickname: String, privateKey: Data) throws
+    func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
     func getAllIdentities() throws -> [Identity]
     func getIdentity(id: UUID) throws -> Identity
-    func getPrivateKey(id: UUID) throws -> Data
+    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial
     func updateNickname(id: UUID, newNickname: String) throws
     func deleteIdentityKey(id: UUID) throws
     func deleteAllIdentityKeys() throws
@@ -48,6 +47,8 @@ protocol KeychainRepository {
 
 final class KeychainRepositoryImpl: KeychainRepository {
     private let serviceMetadata = "com.wevo.identitykeys.metadata"
+    /// Holds P-256 keys only, without a tag: older versions of the app read every item here as one
+    /// (Decision 0008).
     private let servicePrivateKey = "com.wevo.identitykeys.privatekey"
     
     init() {}
@@ -55,12 +56,9 @@ final class KeychainRepositoryImpl: KeychainRepository {
     // MARK: - Save
     
     /// Create and save a new Identity
-    func createIdentity(id: UUID, nickname: String, privateKey: Data) throws {
-        // Derive public key from private key (using P256 signing key)
-        let key = try P256.Signing.PrivateKey(rawRepresentation: privateKey)
-        // Save in JWK format
-        let publicKey = key.publicKey.jwkString
-        
+    func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
+        let publicKey = try privateKey.publicKey
+
         let item = IdentityKeyChainItem(
             id: id,
             nickname: nickname,
@@ -72,8 +70,10 @@ final class KeychainRepositoryImpl: KeychainRepository {
 
     /// Save an IdentityKey
     private func saveIdentityKey(_ item: IdentityKeyChainItem) throws {
+        // First, so that a refused key leaves no metadata behind.
+        let privateKey = try item.privateKey.untaggedP256Bytes
         try saveIdentityMetadata(item)
-        try savePrivateKey(item)
+        try savePrivateKey(privateKey, id: item.id)
     }
 
     /// Save IdentityKey metadata
@@ -107,14 +107,14 @@ final class KeychainRepositoryImpl: KeychainRepository {
     }
     
     /// Save the private key
-    private func savePrivateKey(_ item: IdentityKeyChainItem) throws {
+    private func savePrivateKey(_ privateKey: Data, id: UUID) throws {
         let encoder = JSONEncoder()
-        let privateKeyData = try encoder.encode(PrivateKeyData(privateKey: item.privateKey))
+        let privateKeyData = try encoder.encode(PrivateKeyData(privateKey: privateKey))
         
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: servicePrivateKey,
-            kSecAttrAccount as String: item.id.uuidString,
+            kSecAttrAccount as String: id.uuidString,
             kSecValueData as String: privateKeyData,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
             kSecAttrSynchronizable as String: true
@@ -207,7 +207,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
     }
 
     /// Retrieve the private key
-    func getPrivateKey(id: UUID) throws -> Data {
+    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: servicePrivateKey,
@@ -236,7 +236,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
         
         let decoder = JSONDecoder()
         let privateKeyData = try decoder.decode(PrivateKeyData.self, from: data)
-        return privateKeyData.privateKey
+        return PrivateKeyMaterial(suiteID: .p256V1, bytes: privateKeyData.privateKey)
     }
     
     /// Retrieve the IdentityKey for a specific ID
@@ -362,10 +362,7 @@ extension KeychainRepositoryImpl {
     /// - Returns: Base64-encoded signature string
     func signMessage(_ message: String, withIdentityId identityId: UUID) throws -> String {
         // Retrieve the private key
-        let privateKeyData = try getPrivateKey(id: identityId)
-
-        // Convert private key to P256.Signing.PrivateKey
-        let privateKey = try P256.Signing.PrivateKey(rawRepresentation: privateKeyData)
+        let privateKey = try getPrivateKey(id: identityId)
 
         // Convert message to Data
         guard let messageData = message.data(using: .utf8) else {
@@ -375,17 +372,15 @@ extension KeychainRepositoryImpl {
         // Generate signature
         let signature = try privateKey.signature(for: messageData)
 
-        // Return Base64-encoded DER representation (for server compatibility)
-        return signature.derRepresentation.base64EncodedString()
+        return signature.base64EncodedString()
     }
     
     /// Core signature verification logic (private)
     private func verifyCore(_ signatureData: Data, for messageData: Data, jwkString: String) throws -> Bool {
-        guard let publicKey = P256.Signing.PublicKey.fromJWKString(jwkString) else {
+        guard let publicKey = PublicKeyMaterial(jwkString) else {
             throw KeychainError.invalidData
         }
-        let signatureObject = try P256.Signing.ECDSASignature(derRepresentation: signatureData)
-        return publicKey.isValidSignature(signatureObject, for: messageData)
+        return try publicKey.isValidSignature(signatureData, for: messageData)
     }
 
     /// Verify a signature (public key retrieved from Identity ID)
@@ -414,18 +409,17 @@ extension KeychainRepositoryImpl {
         let storedData = try readRawKeychainData(service: servicePrivateKey, account: id.uuidString)
 
         // Convert to raw representation (32 bytes) regardless of X963 or raw format
-        let rawPrivateKey = try resolveToRawPrivateKey(storedData)
+        let privateKey = PrivateKeyMaterial(suiteID: .p256V1, bytes: try resolveToRawPrivateKey(storedData))
 
         // Re-derive JWK public key from raw representation
-        let key = try P256.Signing.PrivateKey(rawRepresentation: rawPrivateKey)
-        let newPublicKey = key.publicKey.jwkString
+        let newPublicKey = try privateKey.publicKey
 
         try deleteIdentityKey(id: id)
         try saveIdentityKey(
             .init(
                 id: oldMetadata.id,
                 nickname: oldMetadata.nickname,
-                privateKey: rawPrivateKey,
+                privateKey: privateKey,
                 publicKey: newPublicKey
             )
         )
@@ -453,75 +447,17 @@ extension KeychainRepositoryImpl {
 
     /// Extracts the raw representation (32 bytes) from stored data in any format (X963, raw, JSON-wrapped)
     private func resolveToRawPrivateKey(_ storedData: Data) throws -> Data {
-        // 1. Try JSON-wrapped format (handles both old and new formats)
-        if let wrapper = try? JSONDecoder().decode(PrivateKeyData.self, from: storedData) {
-            // 1a. Inner data is already raw (32 bytes)
-            if (try? P256.Signing.PrivateKey(rawRepresentation: wrapper.privateKey)) != nil {
-                return wrapper.privateKey
-            }
-            // 1b. Inner data is X963 (97 bytes)
-            if let key = try? P256.Signing.PrivateKey(x963Representation: wrapper.privateKey) {
-                return key.rawRepresentation
-            }
+        // 1. Inside the JSON wrapper (handles both old and new formats)
+        if let wrapper = try? JSONDecoder().decode(PrivateKeyData.self, from: storedData),
+           let key = P256SignatureSuite.rawPrivateKey(fromRawOrX963: wrapper.privateKey) {
+            return key
         }
 
-        // 2. Plain X963 bytes without JSON wrapper (legacy format)
-        if let key = try? P256.Signing.PrivateKey(x963Representation: storedData) {
-            return key.rawRepresentation
-        }
-
-        // 3. Plain raw bytes without JSON wrapper
-        if (try? P256.Signing.PrivateKey(rawRepresentation: storedData)) != nil {
-            return storedData
+        // 2. Plain bytes without JSON wrapper (legacy format)
+        if let key = P256SignatureSuite.rawPrivateKey(fromRawOrX963: storedData) {
+            return key
         }
 
         throw KeychainError.invalidData
-    }
-}
-
-// MARK: - JWK Helpers
-
-private struct JWKPublicKeyFields: Decodable {
-    let x: String
-    let y: String
-}
-
-extension P256.Signing.PublicKey {
-    /// Converts a P-256 public key to a JWK JSON string
-    var jwkString: String {
-        let raw = rawRepresentation // 64 bytes: x (32) + y (32)
-        let x = raw.prefix(32).base64URLEncodedString()
-        let y = raw.suffix(32).base64URLEncodedString()
-        return #"{"crv":"P-256","kty":"EC","x":"\#(x)","y":"\#(y)"}"#
-    }
-
-    /// Creates a P-256 public key from a JWK JSON string
-    static func fromJWKString(_ string: String) -> P256.Signing.PublicKey? {
-        guard let jsonData = string.data(using: .utf8),
-              let jwk = try? JSONDecoder().decode(JWKPublicKeyFields.self, from: jsonData),
-              let xData = Data(base64URLEncoded: jwk.x),
-              let yData = Data(base64URLEncoded: jwk.y),
-              xData.count == 32, yData.count == 32 else { return nil }
-        return try? P256.Signing.PublicKey(rawRepresentation: xData + yData)
-    }
-}
-
-nonisolated extension Data {
-    /// Base64URL encoding ('+' → '-', '/' → '_', no padding)
-    func base64URLEncodedString() -> String {
-        base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
-    }
-
-    /// Base64URL decoding ('-' → '+', '_' → '/', restores padding)
-    init?(base64URLEncoded string: String) {
-        var s = string
-            .replacingOccurrences(of: "-", with: "+")
-            .replacingOccurrences(of: "_", with: "/")
-        let remainder = s.count % 4
-        if remainder > 0 { s += String(repeating: "=", count: 4 - remainder) }
-        self.init(base64Encoded: s)
     }
 }

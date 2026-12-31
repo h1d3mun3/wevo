@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import CryptoKit
 import os
 
 protocol CreateIdentityUseCase {
@@ -23,11 +22,10 @@ struct CreateIdentityUseCaseImpl {
 
 extension CreateIdentityUseCaseImpl: CreateIdentityUseCase {
     func execute(nickname: String) throws {
-        // Generate a P-256 key pair. Note: this is a software key stored as raw bytes in the
+        // Generate a key pair. Note: this is a software key stored as raw bytes in the
         // Keychain (exportable for the .wevo-identity portability feature) — it is NOT a Secure
         // Enclave key, which cannot be exported.
-        let privateKey = P256.Signing.PrivateKey()
-        let privateKeyData = privateKey.rawRepresentation
+        let privateKey = PrivateKeyMaterial.make(.p256V1)
         
         // Save to Keychain
         let id = UUID()
@@ -35,13 +33,13 @@ extension CreateIdentityUseCaseImpl: CreateIdentityUseCase {
         try keychainRepository.createIdentity(
             id: id,
             nickname: trimmedNickname,
-            privateKey: privateKeyData
+            privateKey: privateKey
         )
         
         // Log the public key (for debugging)
-        let publicKeyData = privateKey.publicKey.rawRepresentation
+        let publicKey = (try? privateKey.publicKey) ?? ""
         
         Logger.identity.info("Identity Key saved successfully")
-        Logger.identity.debug("ID: \(id, privacy: .private), Nickname: \(trimmedNickname, privacy: .private), PublicKey: \(publicKeyData.base64EncodedString(), privacy: .private)")
+        Logger.identity.debug("ID: \(id, privacy: .private), Nickname: \(trimmedNickname, privacy: .private), PublicKey: \(publicKey, privacy: .private)")
     }
 }

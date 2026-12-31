@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import CryptoKit
 
 enum ImportIdentityFromExportUseCaseError: Error, LocalizedError {
     case invalidPrivateKeyEncoding
@@ -73,10 +72,11 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
             throw ImportIdentityFromExportUseCaseError.decryptionFailed
         }
 
-        // Validate as a P256 private key.
-        let privateKey: P256.Signing.PrivateKey
+        // Validate as a P256 private key: a version 1 file never holds any other.
+        let privateKey = PrivateKeyMaterial(suiteID: .p256V1, bytes: privateKeyData)
+        let publicKey: String
         do {
-            privateKey = try P256.Signing.PrivateKey(rawRepresentation: privateKeyData)
+            publicKey = try privateKey.publicKey
         } catch {
             throw ImportIdentityFromExportUseCaseError.invalidPrivateKeyFormat
         }
@@ -84,7 +84,7 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
         // The decrypted key is GCM-authenticated, but the cleartext publicKey is not. Reject if the
         // key does not match the previewed public key, so a tampered envelope cannot import a key
         // under a mismatched identity/preview.
-        guard privateKey.publicKey.jwkString == exportData.publicKey else {
+        guard publicKey == exportData.publicKey else {
             throw ImportIdentityFromExportUseCaseError.publicKeyMismatch
         }
 
@@ -103,7 +103,7 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
         try keychainRepository.createIdentity(
             id: exportData.id,
             nickname: exportData.nickname,
-            privateKey: privateKeyData
+            privateKey: privateKey
         )
     }
 
