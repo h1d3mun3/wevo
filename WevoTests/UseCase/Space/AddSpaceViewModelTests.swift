@@ -58,6 +58,19 @@ struct AddSpaceViewModelTests {
 
     // MARK: - loadIdentities
 
+    @Test func testLoadIdentitiesLeavesOutReadOnlyOnes() async {
+        let readOnly = Identity(id: UUID(), nickname: "Future", publicKey: "future key", isReadOnly: true)
+        let usable = Identity(id: UUID(), nickname: "Me", publicKey: "key")
+        let deps = MockDependencyContainer()
+        (deps.keychainRepository as! MockKeychainRepository).getAllIdentitiesResult = [readOnly, usable]
+
+        let vm = makeViewModel(deps: deps)
+        await vm.loadIdentities()
+
+        #expect(vm.identities.map(\.id) == [usable.id])
+        #expect(vm.selectedIdentityID == usable.id)
+    }
+
     @Test func testLoadIdentitiesPopulatesAndSelectsDefault() async {
         let defaultID = UUID()
         let identity = Identity(id: defaultID, nickname: "Default", publicKey: "key")

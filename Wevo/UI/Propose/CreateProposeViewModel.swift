@@ -41,8 +41,11 @@ final class CreateProposeViewModel {
         let defaultUseCase = GetDefaultIdentityForSpaceUseCaseImpl(keychainRepository: deps.keychainRepository)
         do {
             let all = try allUseCase.execute()
-            identities = all
-            selectedIdentity = (try? defaultUseCase.execute(space: space)) ?? all.first
+            identities = all.filter { !$0.isReadOnly }
+            let defaultIdentity = try? defaultUseCase.execute(space: space)
+            // The user chooses one instead of a read-only default, so as not to sign as someone
+            // unexpected.
+            selectedIdentity = defaultIdentity?.isReadOnly == true ? nil : defaultIdentity ?? identities.first
         } catch {
             Logger.identity.error("Error loading identities: \(error, privacy: .public)")
         }

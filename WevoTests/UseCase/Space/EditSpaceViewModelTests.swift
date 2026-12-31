@@ -133,6 +133,21 @@ struct EditSpaceViewModelTests {
         #expect(spaces.updatedSpace?.defaultIdentityID == space.defaultIdentityID)
     }
 
+    /// It is not offered, but saving something else must not clear it.
+    @Test func testLoadIdentitiesKeepsAReadOnlyDefault() {
+        let readOnly = Identity(id: UUID(), nickname: "Future", publicKey: "future key", isReadOnly: true)
+        let usable = Identity(id: UUID(), nickname: "Me", publicKey: "key")
+        let deps = MockDependencyContainer()
+        (deps.keychainRepository as! MockKeychainRepository).getAllIdentitiesResult = [readOnly, usable]
+
+        let vm = makeViewModel(space: makeSpace(defaultIdentityID: readOnly.id), deps: deps)
+        vm.loadIdentities()
+
+        #expect(vm.identities.map(\.id) == [usable.id])
+        #expect(vm.selectedIdentity?.id == readOnly.id)
+        #expect(!vm.canSave)
+    }
+
     @Test func testLoadIdentitiesSelectsNilWhenNoMatch() {
         let identity = Identity(id: UUID(), nickname: "Other", publicKey: "key")
         let space = makeSpace(defaultIdentityID: UUID())

@@ -50,7 +50,8 @@ final class EditSpaceViewModel {
         let useCase = GetAllIdentitiesUseCaseImpl(keychainRepository: deps.keychainRepository)
         do {
             let all = try useCase.execute()
-            identities = all
+            identities = all.filter { !$0.isReadOnly }
+            // From all of them: a read-only default is not offered, but it is still the default.
             selectedIdentity = all.first { $0.id == space.defaultIdentityID }
         } catch {
             Logger.identity.error("Error loading identities: \(error, privacy: .public)")

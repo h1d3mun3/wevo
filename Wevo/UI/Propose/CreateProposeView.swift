@@ -223,7 +223,7 @@ struct ContactPickerSheet: View {
     private func loadContacts() {
         let useCase = GetAllContactsUseCaseImpl(contactRepository: deps.contactRepository)
         do {
-            contacts = try useCase.execute()
+            contacts = try useCase.execute().filter { !$0.isReadOnly }
         } catch {
             Logger.contact.error("Error loading contacts: \(error, privacy: .public)")
             errorMessage = "Failed to load contacts"
