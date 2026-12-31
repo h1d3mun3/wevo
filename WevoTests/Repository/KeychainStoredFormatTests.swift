@@ -74,7 +74,7 @@ extension KeychainRepositoryTests {
     @Test func testCreateStoresTheReleasedFormat() throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
 
         try create(repo, id: id, privateKey: P256KeyVector.privateKey)
 
@@ -96,7 +96,7 @@ extension KeychainRepositoryTests {
     @Test func testExistingKeyIsUsedWithoutBeingRewritten() throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
         // An untagged key shows that the public key is not derived and written again.
         let publicKey = P256KeyVector.otherVerifiableSpellings[0]
         try storeIdentity(id: id, publicKey: publicKey, privateKeyItem: Self.wrapped(P256KeyVector.privateKey))
@@ -128,7 +128,7 @@ extension KeychainRepositoryTests {
     func testMigrateKeyReadsEveryLegacyFormat(privateKeyItem: Data) throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
         try storeIdentity(id: id, publicKey: P256KeyVector.x963Base64, privateKeyItem: privateKeyItem)
         #expect(try repo.getIdentity(id: id).publicKey == P256KeyVector.x963Base64)
 
@@ -142,7 +142,7 @@ extension KeychainRepositoryTests {
     @Test func testMigrateKeyLeavesUnreadableKeyInPlace() throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
         let unreadable = Self.wrapped(Data(repeating: 1, count: 16))
         try storeIdentity(id: id, publicKey: P256KeyVector.x963Base64, privateKeyItem: unreadable)
 
@@ -157,7 +157,7 @@ extension KeychainRepositoryTests {
     @Test func testX963KeyIsReadAsStoredAndCannotSign() throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
         try storeIdentity(
             id: id, publicKey: P256KeyVector.x963Base64, privateKeyItem: Self.wrapped(P256KeyVector.x963PrivateKey)
         )
@@ -172,7 +172,7 @@ extension KeychainRepositoryTests {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
         let key = PrivateKeyMaterial.make(suiteID)
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 

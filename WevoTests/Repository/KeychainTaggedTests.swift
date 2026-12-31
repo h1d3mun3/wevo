@@ -37,7 +37,7 @@ struct KeychainTaggedTests {
     /// The names and the format are permanent once released.
     @Test func testStoredFormat() throws {
         let repo = KeychainRepositoryImpl()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: true) }
         try createUnknown(repo)
 
         #expect(try json(KeychainItems(service: Self.metadataService).data(id: id)) == [
@@ -69,7 +69,7 @@ struct KeychainTaggedTests {
     @Test func testUnknownSuiteIsReadOnlyAndCannotBeUsed() throws {
         let services = makeServices()
         let repo = KeychainRepositoryImpl(services: services)
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: true) }
         try createUnknown(repo)
         let metadata = try KeychainItems(service: services.taggedMetadata).data(id: id)
 
@@ -88,7 +88,7 @@ struct KeychainTaggedTests {
     /// P-256 is never tagged, so a key found here must not be used as one.
     @Test func testTaggedP256IsReadOnly() throws {
         let repo = KeychainRepositoryImpl(services: makeServices())
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: true) }
         try repo.createTaggedIdentity(
             id: id, nickname: "Alice", publicKey: testKey("alice"), suite: "p256-v1", privateKey: P256KeyVector.privateKey
         )
@@ -102,12 +102,15 @@ struct KeychainTaggedTests {
         let repo = KeychainRepositoryImpl(services: services)
         let p256ID = UUID()
         let unreadableID = UUID()
-        defer { [id, p256ID, unreadableID].forEach { try? repo.deleteIdentityKey(id: $0) } }
+        defer { try? repo.deleteAllIdentityKeys() }
         try repo.createIdentity(id: p256ID, nickname: "Bob", privateKey: .make(.p256V1))
         try createUnknown(repo)
         try KeychainItems(service: services.taggedMetadata).add(Data("{}".utf8), id: unreadableID)
 
         let identities = try repo.getAllIdentities()
+        #expect(identities.map(\.isTagged) == [false, true, true])
+        #expect(try !repo.getIdentity(id: p256ID).isTagged)
+        #expect(try repo.getIdentity(id: id).isTagged)
         #expect(identities.first?.id == p256ID)
         #expect(Set(identities.map(\.id)) == [p256ID, id, unreadableID])
         #expect(identities.map(\.isReadOnly) == [false, true, true])
@@ -118,7 +121,7 @@ struct KeychainTaggedTests {
     func testUnreadableIdentityIsReadOnlyAndCanBeDeleted(metadata: String) throws {
         let services = makeServices()
         let repo = KeychainRepositoryImpl(services: services)
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: true) }
         try KeychainItems(service: services.taggedPrivateKey).add(Data("{}".utf8), id: id)
         try KeychainItems(service: services.taggedMetadata).add(Data(metadata.utf8), id: id)
 
@@ -131,7 +134,7 @@ struct KeychainTaggedTests {
         #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.updateNickname(id: id, newNickname: "Bob") }
         #expect(try KeychainItems(service: services.taggedMetadata).data(id: id) == Data(metadata.utf8))
 
-        try repo.deleteIdentityKey(id: id)
+        try repo.deleteIdentityKey(id: id, isTagged: true)
         #expect(try repo.getAllIdentities().isEmpty)
         #expect(try KeychainItems(service: services.taggedPrivateKey).all().isEmpty)
     }
@@ -139,7 +142,7 @@ struct KeychainTaggedTests {
     @Test func testOneIDCannotNameBothKinds() throws {
         let repo = KeychainRepositoryImpl(services: makeServices())
         let p256ID = UUID()
-        defer { [id, p256ID].forEach { try? repo.deleteIdentityKey(id: $0) } }
+        defer { try? repo.deleteAllIdentityKeys() }
         try repo.createIdentity(id: p256ID, nickname: "Bob", privateKey: .make(.p256V1))
         try createUnknown(repo)
 
@@ -157,7 +160,7 @@ struct KeychainTaggedTests {
     @Test func testFailedCreateLeavesNoPrivateKey() throws {
         let services = makeServices()
         let repo = KeychainRepositoryImpl(services: services)
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: true) }
         try KeychainItems(service: services.taggedMetadata).add(Data("{}".utf8), id: id)
 
         #expect(throws: KeychainError.duplicateItem) { try createUnknown(repo) }
@@ -177,12 +180,32 @@ struct KeychainTaggedTests {
         }
     }
 
+    /// Sync can bring together one ID that two devices used for different kinds.
+    @Test(arguments: [false, true])
+    func testDeleteLeavesTheOtherKindWithTheSameID(isTagged: Bool) throws {
+        let services = makeServices()
+        let repo = KeychainRepositoryImpl(services: services)
+        defer { try? repo.deleteAllIdentityKeys() }
+        for service in [services.metadata, services.privateKey, services.taggedMetadata, services.taggedPrivateKey] {
+            try KeychainItems(service: service).add(Data("{}".utf8), id: id)
+        }
+
+        try repo.deleteIdentityKey(id: id, isTagged: isTagged)
+
+        for service in [services.metadata, services.privateKey] {
+            #expect(try KeychainItems(service: service).all().count == (isTagged ? 1 : 0), "\(service)")
+        }
+        for service in [services.taggedMetadata, services.taggedPrivateKey] {
+            #expect(try KeychainItems(service: service).all().count == (isTagged ? 0 : 1), "\(service)")
+        }
+    }
+
     @Test func testDeleteRemovesTheKeyAndTheMetadata() throws {
         let services = makeServices()
         let repo = KeychainRepositoryImpl(services: services)
         try createUnknown(repo)
 
-        try repo.deleteIdentityKey(id: id)
+        try repo.deleteIdentityKey(id: id, isTagged: true)
 
         for service in [services.taggedMetadata, services.taggedPrivateKey] {
             #expect(throws: KeychainError.itemNotFound) { try KeychainItems(service: service).data(id: id) }

@@ -84,7 +84,7 @@ struct IdentityListView: View {
             do {
                 for index in offsets {
                     let identity = identities[index]
-                    try deleteIdentityUseCase.execute(id: identity.id)
+                    try deleteIdentityUseCase.execute(identity)
                 }
                 await loadIdentities()
             } catch {

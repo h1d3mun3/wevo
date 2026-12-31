@@ -40,7 +40,6 @@ struct ImportIdentityFromExportUseCaseTests {
 
     @Test("Imports successfully with the correct passphrase")
     func executeSuccess() throws {
-        mockKeychainRepository.getIdentityError = KeychainError.itemNotFound
         let (export, priv) = try Self.makeEncryptedExport(passphrase: "pass1234abcd")
 
         try ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository)
@@ -54,7 +53,6 @@ struct ImportIdentityFromExportUseCaseTests {
 
     @Test("Wrong passphrase fails with decryptionFailed and does not import")
     func executeFailsWithWrongPassphrase() throws {
-        mockKeychainRepository.getIdentityError = KeychainError.itemNotFound
         let (export, _) = try Self.makeEncryptedExport(passphrase: "correct-pass")
 
         #expect(throws: ImportIdentityFromExportUseCaseError.decryptionFailed) {
@@ -66,7 +64,6 @@ struct ImportIdentityFromExportUseCaseTests {
 
     @Test("Tampered ciphertext fails AES-GCM authentication")
     func executeFailsWhenTampered() throws {
-        mockKeychainRepository.getIdentityError = KeychainError.itemNotFound
         let (original, _) = try Self.makeEncryptedExport(passphrase: "pass1234abcd")
         var sealed = Data(base64Encoded: original.sealed)!
         sealed[sealed.count - 1] ^= 0xFF  // flip a byte of the tag/ciphertext
@@ -84,7 +81,6 @@ struct ImportIdentityFromExportUseCaseTests {
 
     @Test("Decrypts but rejects non-P256 key material")
     func executeFailsWithInvalidP256Key() throws {
-        mockKeychainRepository.getIdentityError = KeychainError.itemNotFound
         // 16 bytes decrypt fine but are not a valid 32-byte P256 raw key.
         let (export, _) = try Self.makeEncryptedExport(passphrase: "pass1234abcd", privateKey: Data(repeating: 0x01, count: 16))
 
@@ -97,7 +93,7 @@ struct ImportIdentityFromExportUseCaseTests {
     @Test("Replaces an existing Identity only when overwrite is confirmed")
     func executeOverwritesExistingWhenConfirmed() throws {
         let id = UUID()
-        mockKeychainRepository.getIdentityResult = Identity(id: id, nickname: "Old Key", publicKey: "OldPublicKey")
+        mockKeychainRepository.getAllIdentitiesResult = [Identity(id: id, nickname: "Old Key", publicKey: "OldPublicKey")]
         let (export, _) = try Self.makeEncryptedExport(id: id, nickname: "New Key", passphrase: "pass1234abcd")
 
         try ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository)
@@ -111,7 +107,7 @@ struct ImportIdentityFromExportUseCaseTests {
     @Test("Throws identityAlreadyExists (and does not overwrite) when one exists and overwrite is not confirmed")
     func executeThrowsWhenExistsWithoutConfirmation() throws {
         let id = UUID()
-        mockKeychainRepository.getIdentityResult = Identity(id: id, nickname: "Old Key", publicKey: "OldPublicKey")
+        mockKeychainRepository.getAllIdentitiesResult = [Identity(id: id, nickname: "Old Key", publicKey: "OldPublicKey")]
         let (export, _) = try Self.makeEncryptedExport(id: id, nickname: "New Key", passphrase: "pass1234abcd")
 
         let useCase = ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository)
@@ -119,6 +115,24 @@ struct ImportIdentityFromExportUseCaseTests {
             try useCase.execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: false)
         }
         // The existing identity must remain untouched when overwrite is not confirmed.
+        #expect(!mockKeychainRepository.deleteIdentityKeyCalled)
+        #expect(!mockKeychainRepository.createIdentityCalled)
+    }
+
+    @Test("An identity that cannot be verified is never replaced", arguments: [false, true])
+    func executeRefusesToReplaceAReadOnlyIdentity(alsoP256: Bool) throws {
+        let id = UUID()
+        let readOnly = Identity(id: id, nickname: "Future", publicKey: "future key", isReadOnly: true, isTagged: true)
+        let p256 = Identity(id: id, nickname: "Old Key", publicKey: "OldPublicKey")
+        mockKeychainRepository.getAllIdentitiesResult = (alsoP256 ? [p256] : []) + [readOnly]
+        let (export, _) = try Self.makeEncryptedExport(id: id, passphrase: "pass1234abcd")
+
+        for confirmed in [false, true] {
+            #expect(throws: ImportIdentityFromExportUseCaseError.existingIdentityIsReadOnly) {
+                try ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository)
+                    .execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: confirmed)
+            }
+        }
         #expect(!mockKeychainRepository.deleteIdentityKeyCalled)
         #expect(!mockKeychainRepository.createIdentityCalled)
     }
@@ -151,7 +165,6 @@ struct ImportIdentityFromExportUseCaseTests {
 
     @Test("Rejects when the decrypted key does not match the stated publicKey")
     func executeRejectsPublicKeyMismatch() throws {
-        mockKeychainRepository.getIdentityError = KeychainError.itemNotFound
         let (valid, _) = try Self.makeEncryptedExport(passphrase: "pass1234abcd")
         // Same ciphertext/salt/passphrase, but a wrong cleartext publicKey.
         let tampered = IdentityEncryptedExport(

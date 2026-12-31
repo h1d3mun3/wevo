@@ -22,7 +22,7 @@ struct KeychainRepositoryTests {
     /// Helper to clean up Keychain after tests
     private func cleanUp(repo: KeychainRepositoryImpl, ids: [UUID]) {
         for id in ids {
-            try? repo.deleteIdentityKey(id: id)
+            try? repo.deleteIdentityKey(id: id, isTagged: false)
         }
     }
 
@@ -143,7 +143,7 @@ struct KeychainRepositoryTests {
         let key = makePrivateKey()
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
-        try repo.deleteIdentityKey(id: id)
+        try repo.deleteIdentityKey(id: id, isTagged: false)
 
         #expect(throws: KeychainError.self) {
             try repo.getIdentity(id: id)
@@ -156,7 +156,7 @@ struct KeychainRepositoryTests {
         let key = makePrivateKey()
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
-        try repo.deleteIdentityKey(id: id)
+        try repo.deleteIdentityKey(id: id, isTagged: false)
 
         #expect(throws: KeychainError.itemNotFound) {
             try repo.getPrivateKey(id: id)

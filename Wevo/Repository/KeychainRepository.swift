@@ -57,7 +57,7 @@ protocol KeychainRepository {
     func getIdentity(id: UUID) throws -> Identity
     func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial
     func updateNickname(id: UUID, newNickname: String) throws
-    func deleteIdentityKey(id: UUID) throws
+    func deleteIdentityKey(id: UUID, isTagged: Bool) throws
     func deleteAllIdentityKeys() throws
     func migrateKey(id: UUID) throws
     func signMessage(_ message: String, withIdentityId identityId: UUID) throws -> String
@@ -293,9 +293,12 @@ final class KeychainRepositoryImpl: KeychainRepository {
     /// see and delete it, and so that a space keeps it as its default.
     private func taggedIdentity(id: UUID, data: Data) -> Identity {
         guard let metadata = try? JSONDecoder().decode(TaggedMetadata.self, from: data), metadata.id == id else {
-            return Identity(id: id, nickname: "Unknown Identity", publicKey: "", isReadOnly: true)
+            return Identity(id: id, nickname: "Unknown Identity", publicKey: "", isReadOnly: true, isTagged: true)
         }
-        return Identity(id: id, nickname: metadata.nickname, publicKey: metadata.publicKey, isReadOnly: !metadata.isUsable)
+        return Identity(
+            id: id, nickname: metadata.nickname, publicKey: metadata.publicKey,
+            isReadOnly: !metadata.isUsable, isTagged: true
+        )
     }
 
     /// Throws `cannotVerify` for an identity that this version can only show and delete.
@@ -418,18 +421,17 @@ final class KeychainRepositoryImpl: KeychainRepository {
     // MARK: - Delete
     
     /// Delete the IdentityKey for a specific ID (both metadata and private key)
-    func deleteIdentityKey(id: UUID) throws {
-        try deleteItems(in: allServices, id: id)
+    func deleteIdentityKey(id: UUID, isTagged: Bool) throws {
+        try deleteItems(in: isTagged ? taggedServices : p256Services, id: id)
     }
 
     /// Delete all IdentityKeys (both metadata and private keys)
     func deleteAllIdentityKeys() throws {
-        try deleteItems(in: allServices, id: nil)
+        try deleteItems(in: p256Services + taggedServices, id: nil)
     }
 
-    private var allServices: [String] {
-        [serviceMetadata, servicePrivateKey, taggedMetadata.service, taggedPrivateKeys.service]
-    }
+    private var p256Services: [String] { [serviceMetadata, servicePrivateKey] }
+    private var taggedServices: [String] { [taggedMetadata.service, taggedPrivateKeys.service] }
 
     /// Deletes from every service, even after a failure, then throws the first failure. Items that
     /// do not exist are not a failure. A nil `id` deletes everything in the services.
@@ -518,7 +520,7 @@ extension KeychainRepositoryImpl {
         // Re-derive JWK public key from raw representation
         let newPublicKey = try privateKey.publicKey
 
-        try deleteItems(in: [serviceMetadata, servicePrivateKey], id: id)
+        try deleteItems(in: p256Services, id: id)
         try saveIdentityKey(
             .init(
                 id: oldMetadata.id,
