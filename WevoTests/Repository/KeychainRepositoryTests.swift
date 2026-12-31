@@ -5,6 +5,7 @@
 
 import Testing
 import Foundation
+import Security
 @testable import Wevo
 
 @Suite(.serialized)
@@ -24,6 +25,19 @@ struct KeychainRepositoryTests {
         for id in ids {
             try? repo.deleteIdentityKey(id: id, isTagged: false)
         }
+    }
+
+    // MARK: - Listing
+
+    @Test func testErrSecParamMeansNoItemsOnlyWhenTheQueryWithoutDataFindsNothing() {
+        func meansNoItems(_ status: OSStatus, _ confirmation: OSStatus) -> Bool {
+            KeychainRepositoryImpl.meansNoItems(status) { confirmation }
+        }
+        #expect(meansNoItems(errSecItemNotFound, errSecSuccess))
+        #expect(meansNoItems(errSecParam, errSecItemNotFound))
+        #expect(!meansNoItems(errSecParam, errSecSuccess))
+        #expect(!meansNoItems(errSecParam, errSecParam))
+        #expect(!meansNoItems(errSecAuthFailed, errSecItemNotFound))
     }
 
     // MARK: - CreateIdentity

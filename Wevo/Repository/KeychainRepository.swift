@@ -231,7 +231,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         
         guard status == errSecSuccess else {
-            if status == errSecItemNotFound {
+            if Self.meansNoItems(status, confirmation: { statusWithoutData(of: query) }) {
                 return []
             }
             throw KeychainError.unhandledError(status: status)
@@ -247,6 +247,24 @@ final class KeychainRepositoryImpl: KeychainRepository {
         }
     }
     
+    /// macOS can answer a query for all matches and their data with errSecParam instead of
+    /// errSecItemNotFound when nothing matches. errSecParam alone does not say that, so it counts only
+    /// if `confirmation`, the status of the same query without the data, finds nothing.
+    /// Not private, for tests.
+    static func meansNoItems(_ status: OSStatus, confirmation: () -> OSStatus) -> Bool {
+        status == errSecItemNotFound || (status == errSecParam && confirmation() == errSecItemNotFound)
+    }
+
+    /// The status of `query` when it asks for attributes instead of data. It keeps
+    /// `SynchronizableAny`, so that an item that was saved without sync still counts.
+    private func statusWithoutData(of query: [String: Any]) -> OSStatus {
+        var query = query
+        query[kSecReturnData as String] = false
+        query[kSecReturnAttributes as String] = true
+        var result: AnyObject?
+        return SecItemCopyMatching(query as CFDictionary, &result)
+    }
+
     /// Retrieve all Identities
     func getAllIdentities() throws -> [Identity] {
         let metadataList = try getAllIdentityMetadata()
