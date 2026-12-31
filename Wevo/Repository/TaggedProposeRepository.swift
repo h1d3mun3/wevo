@@ -17,7 +17,10 @@ final class TaggedProposeRepository: ProposeRepository {
 
     func create(_ propose: Propose, spaceID: UUID) throws {
         guard try propose.signedMessageLayout == .v2,
-              let suiteID = PublicKeyMaterial(propose.creatorPublicKey)?.suiteID else {
+              let creatorSuiteID = PublicKeyMaterial(propose.creatorPublicKey)?.suiteID,
+              // One tag for the record, so every participant's key has to be of that suite.
+              let suiteID = SignatureSuiteID(tag: creatorSuiteID.rawValue, publicKeys: propose.allParticipantPublicKeys)
+        else {
             throw SignedMessageLayout.Unsupported.notAvailable
         }
         modelContext.insert(TaggedRecordConverter.toModel(from: propose, suiteID: suiteID, spaceID: spaceID))
