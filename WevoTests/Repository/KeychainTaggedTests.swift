@@ -175,7 +175,7 @@ struct KeychainTaggedTests {
 
         try repo.deleteAllIdentityKeys()
 
-        for service in [services.metadata, services.privateKey, services.taggedMetadata, services.taggedPrivateKey] {
+        for service in [services.p256Metadata, services.p256PrivateKey, services.taggedMetadata, services.taggedPrivateKey] {
             #expect(try KeychainItems(service: service).all().isEmpty, "\(service)")
         }
     }
@@ -186,13 +186,13 @@ struct KeychainTaggedTests {
         let services = makeServices()
         let repo = KeychainRepositoryImpl(services: services)
         defer { try? repo.deleteAllIdentityKeys() }
-        for service in [services.metadata, services.privateKey, services.taggedMetadata, services.taggedPrivateKey] {
+        for service in [services.p256Metadata, services.p256PrivateKey, services.taggedMetadata, services.taggedPrivateKey] {
             try KeychainItems(service: service).add(Data("{}".utf8), id: id)
         }
 
         try repo.deleteIdentityKey(id: id, isTagged: isTagged)
 
-        for service in [services.metadata, services.privateKey] {
+        for service in [services.p256Metadata, services.p256PrivateKey] {
             #expect(try KeychainItems(service: service).all().count == (isTagged ? 1 : 0), "\(service)")
         }
         for service in [services.taggedMetadata, services.taggedPrivateKey] {

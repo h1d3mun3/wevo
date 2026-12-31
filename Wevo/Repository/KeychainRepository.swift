@@ -66,34 +66,34 @@ protocol KeychainRepository {
 
 /// The `kSecAttrService` names that identities are stored under. Permanent.
 struct KeychainServices {
-    let metadata: String
+    let p256Metadata: String
     /// Holds P-256 keys only, without a tag: older versions of the app read every item here as one
     /// (Decision 0008).
-    let privateKey: String
+    let p256PrivateKey: String
     /// The identities of every other suite. Each item names its suite (Decision 0009).
     let taggedMetadata: String
     let taggedPrivateKey: String
 
     /// Only tests pass a prefix, which moves every service at once.
     init(prefix: String = "com.wevo.identitykeys") {
-        metadata = "\(prefix).metadata"
-        privateKey = "\(prefix).privatekey"
+        p256Metadata = "\(prefix).metadata"
+        p256PrivateKey = "\(prefix).privatekey"
         taggedMetadata = "\(prefix).tagged.metadata"
         taggedPrivateKey = "\(prefix).tagged.privatekey"
     }
 }
 
 final class KeychainRepositoryImpl: KeychainRepository {
-    private let serviceMetadata: String
-    private let servicePrivateKey: String
-    private let taggedMetadata: KeychainItems
-    private let taggedPrivateKeys: KeychainItems
+    private let p256MetadataService: String
+    private let p256PrivateKeyService: String
+    private let taggedMetadataItems: KeychainItems
+    private let taggedPrivateKeyItems: KeychainItems
 
     init(services: KeychainServices = KeychainServices()) {
-        serviceMetadata = services.metadata
-        servicePrivateKey = services.privateKey
-        taggedMetadata = KeychainItems(service: services.taggedMetadata)
-        taggedPrivateKeys = KeychainItems(service: services.taggedPrivateKey)
+        p256MetadataService = services.p256Metadata
+        p256PrivateKeyService = services.p256PrivateKey
+        taggedMetadataItems = KeychainItems(service: services.taggedMetadata)
+        taggedPrivateKeyItems = KeychainItems(service: services.taggedPrivateKey)
     }
     
     // MARK: - Save
@@ -109,7 +109,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
             )
             return
         }
-        try requireNoItem(in: taggedMetadata, id: id)
+        try requireNoItem(in: taggedMetadataItems, id: id)
 
         let item = IdentityKeyChainItem(
             id: id,
@@ -123,16 +123,16 @@ final class KeychainRepositoryImpl: KeychainRepository {
     /// Create an Identity in a suite other than P-256. Not private, so that tests can store a suite
     /// that this version does not know.
     func createTaggedIdentity(id: UUID, nickname: String, publicKey: String, suite: String, privateKey: Data) throws {
-        try requireNoItem(in: KeychainItems(service: serviceMetadata), id: id)
+        try requireNoItem(in: KeychainItems(service: p256MetadataService), id: id)
 
         let encoder = JSONEncoder()
         let metadata = try encoder.encode(TaggedMetadata(id: id, nickname: nickname, publicKey: publicKey, suite: suite))
         // The key first, so that an identity never shows up without one.
-        try taggedPrivateKeys.add(try encoder.encode(TaggedPrivateKey(suite: suite, privateKey: privateKey)), id: id)
+        try taggedPrivateKeyItems.add(try encoder.encode(TaggedPrivateKey(suite: suite, privateKey: privateKey)), id: id)
         do {
-            try taggedMetadata.add(metadata, id: id)
+            try taggedMetadataItems.add(metadata, id: id)
         } catch {
-            try? deleteItems(in: [taggedPrivateKeys.service], id: id)
+            try? deleteItems(in: [taggedPrivateKeyItems.service], id: id)
             throw error
         }
     }
@@ -167,7 +167,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
         
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceMetadata,
+            kSecAttrService as String: p256MetadataService,
             kSecAttrAccount as String: item.id.uuidString,
             kSecValueData as String: metadataData,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
@@ -192,7 +192,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
         
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: servicePrivateKey,
+            kSecAttrService as String: p256PrivateKeyService,
             kSecAttrAccount as String: id.uuidString,
             kSecValueData as String: privateKeyData,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
@@ -216,7 +216,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
     private func getAllIdentityMetadata() throws -> [IdentityMetadataKeychainItem] {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceMetadata,
+            kSecAttrService as String: p256MetadataService,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitAll,
             kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
@@ -248,14 +248,14 @@ final class KeychainRepositoryImpl: KeychainRepository {
         let identities = metadataList.map { metadata in
             Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey)
         }
-        return try identities + taggedMetadata.all().map(taggedIdentity)
+        return try identities + taggedMetadataItems.all().map(taggedIdentity)
     }
     
     /// Retrieve metadata for a specific ID
     fileprivate func getIdentityMetadata(id: UUID) throws -> IdentityMetadataKeychainItem {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceMetadata,
+            kSecAttrService as String: p256MetadataService,
             kSecAttrAccount as String: id.uuidString,
             kSecReturnData as String: kCFBooleanTrue as Any, // Explicit CFBoolean
             kSecMatchLimit as String: kSecMatchLimitOne,
@@ -285,7 +285,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
             let metadata = try getIdentityMetadata(id: id)
             return Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey)
         } catch KeychainError.itemNotFound {
-            return taggedIdentity(id: id, data: try taggedMetadata.data(id: id))
+            return taggedIdentity(id: id, data: try taggedMetadataItems.data(id: id))
         }
     }
 
@@ -303,7 +303,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
 
     /// Throws `cannotVerify` for an identity that this version can only show and delete.
     private func usableTaggedMetadata(id: UUID) throws -> TaggedMetadata {
-        let data = try taggedMetadata.data(id: id)
+        let data = try taggedMetadataItems.data(id: id)
         guard !taggedIdentity(id: id, data: data).isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
         return try JSONDecoder().decode(TaggedMetadata.self, from: data)
     }
@@ -314,7 +314,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
             return try getUntaggedPrivateKey(id: id)
         } catch KeychainError.itemNotFound {
             _ = try usableTaggedMetadata(id: id)
-            let key = try JSONDecoder().decode(TaggedPrivateKey.self, from: taggedPrivateKeys.data(id: id))
+            let key = try JSONDecoder().decode(TaggedPrivateKey.self, from: taggedPrivateKeyItems.data(id: id))
             guard let suiteID = SignatureSuiteID(tag: key.suite, publicKeys: []) else {
                 throw ReadOnlyRecordError.cannotVerify
             }
@@ -326,7 +326,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
     private func getUntaggedPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: servicePrivateKey,
+            kSecAttrService as String: p256PrivateKeyService,
             kSecAttrAccount as String: id.uuidString,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
@@ -390,7 +390,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
         // Add synchronization flag to search criteria
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceMetadata,
+            kSecAttrService as String: p256MetadataService,
             kSecAttrAccount as String: id.uuidString,
             kSecAttrSynchronizable as String: kSecAttrSynchronizableAny // Required
         ]
@@ -415,7 +415,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
         let updated = TaggedMetadata(
             id: metadata.id, nickname: newNickname, publicKey: metadata.publicKey, suite: metadata.suite
         )
-        try taggedMetadata.replace(try JSONEncoder().encode(updated), id: id)
+        try taggedMetadataItems.replace(try JSONEncoder().encode(updated), id: id)
     }
 
     // MARK: - Delete
@@ -430,8 +430,8 @@ final class KeychainRepositoryImpl: KeychainRepository {
         try deleteItems(in: p256Services + taggedServices, id: nil)
     }
 
-    private var p256Services: [String] { [serviceMetadata, servicePrivateKey] }
-    private var taggedServices: [String] { [taggedMetadata.service, taggedPrivateKeys.service] }
+    private var p256Services: [String] { [p256MetadataService, p256PrivateKeyService] }
+    private var taggedServices: [String] { [taggedMetadataItems.service, taggedPrivateKeyItems.service] }
 
     /// Deletes from every service, even after a failure, then throws the first failure. Items that
     /// do not exist are not a failure. A nil `id` deletes everything in the services.
@@ -512,7 +512,7 @@ extension KeychainRepositoryImpl {
         let oldMetadata = try getIdentityMetadata(id: id)
 
         // Read raw bytes from Keychain without JSON decoding
-        let storedData = try readRawKeychainData(service: servicePrivateKey, account: id.uuidString)
+        let storedData = try readRawKeychainData(service: p256PrivateKeyService, account: id.uuidString)
 
         // Convert to raw representation (32 bytes) regardless of X963 or raw format
         let privateKey = PrivateKeyMaterial(suiteID: .p256V1, bytes: try resolveToRawPrivateKey(storedData))
