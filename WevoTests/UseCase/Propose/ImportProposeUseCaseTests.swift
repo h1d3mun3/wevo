@@ -313,17 +313,18 @@ struct ImportProposeUseCaseTests {
         }
     }
 
-    // MARK: - signatureVersion preservation
+    // MARK: - signatureVersion
 
-    @Test func testSignatureVersionPreservedInMerge() throws {
+    @Test func testMergeRejectsAnotherSignatureVersion() throws {
         let mock = MockProposeRepository()
         let proposeID = UUID()
         mock.fetchByIDResult = makePropose(id: proposeID, signatureVersion: 2)
         let useCase = makeUseCase(proposeRepository: mock)
 
-        try useCase.execute(propose: makePropose(id: proposeID), spaceID: UUID())
-
-        #expect(mock.updatedPropose?.signatureVersion == 2)
+        #expect(throws: ImportProposeUseCaseError.conflictingProposeIdentity) {
+            try useCase.execute(propose: makePropose(id: proposeID), spaceID: UUID())
+        }
+        #expect(mock.updatedPropose == nil)
     }
 
     // MARK: - Counterparty honor/part signature verification
@@ -500,6 +501,36 @@ struct ImportProposeUseCaseTests {
         defer { try? FileManager.default.removeItem(at: url) }
 
         #expect(try makeUseCase().readFromFile(url: url).version == 1)
+    }
+
+    /// The form of `createdAt` is part of what v2 signs. v1 files keep being read in either form.
+    @Test(arguments: [
+        (1, "2026-12-29T09:08:07.006Z", true),
+        (1, "2026-12-29T09:08:07Z", true),
+        (2, "2026-12-29T09:08:07.006Z", true),
+        (2, "2026-12-29T09:08:07Z", false),
+        (2, "2026-02-30T09:08:07.006Z", false),
+        // Refused later for its version, not as broken here.
+        (3, "2026-12-29T09:08:07Z", true),
+    ])
+    func testReadFromFileChecksCreatedAtOfV2(signatureVersion: Int, createdAt: String, accepted: Bool) throws {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .custom { _, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode(createdAt)
+        }
+        let data = try encoder.encode(ProposeExportData(
+            version: 1, propose: makePropose(signatureVersion: signatureVersion),
+            spaceID: UUID(), spaceName: "Space", exportedAt: Date()
+        ))
+        let url = try writeTemp(String(decoding: data, as: UTF8.self))
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        if accepted {
+            #expect(try makeUseCase().readFromFile(url: url).propose.signatureVersion == signatureVersion)
+        } else {
+            #expect(throws: ImportFileError.unreadable) { _ = try makeUseCase().readFromFile(url: url) }
+        }
     }
 
     @Test(arguments: [2, 999])

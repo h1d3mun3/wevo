@@ -39,6 +39,7 @@ extension HonorProposeUseCaseImpl: HonorProposeUseCase {
         }
 
         let identity = try keychainRepository.getIdentity(id: identityID)
+        try propose.requireV1Layout()
         let timestamp = ProposeAPIClient.iso8601String(from: Date())
 
         let message = SignedMessage.operation(

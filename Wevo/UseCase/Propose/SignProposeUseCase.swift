@@ -49,6 +49,7 @@ extension SignProposeUseCaseImpl: SignProposeUseCase {
             throw SignProposeUseCaseError.notCounterparty
         }
 
+        try propose.requireV1Layout()
         let signTimestamp = ProposeAPIClient.iso8601String(from: Date())
         let signatureMessage = SignedMessage.operation(
             .signed,

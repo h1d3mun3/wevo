@@ -88,9 +88,8 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
             // (verified) creator signature. Requiring it to match — not just the participant keys —
             // means the adopted signatures, which each bind `payloadHash`, can only ever belong to
             // this exact agreement, never a same-ID/same-parties file over different content.
-            guard propose.creatorPublicKey == existing.creatorPublicKey,
-                  propose.counterpartyPublicKey == existing.counterpartyPublicKey,
-                  propose.payloadHash == existing.payloadHash else {
+            // A v2 propose is compared by its proposalHash, which covers all of this and createdAt.
+            guard existing.isSamePropose(as: propose) else {
                 throw ImportProposeUseCaseError.conflictingProposeIdentity
             }
 
@@ -136,6 +135,13 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
     // MARK: - Signature Verification
 
     private func verifyAllSignatures(in propose: Propose) throws {
+        do {
+            try propose.requireV1Layout()
+        } catch {
+            Logger.propose.warning("Import rejected: \(error, privacy: .public) \(propose.id, privacy: .private)")
+            throw error
+        }
+
         // Creator signature (always present — establishes authenticity of the Propose itself)
         let creatorMessage = SignedMessage.proposed(
             proposeID: propose.id,
@@ -287,9 +293,19 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
             }
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot parse date: \(string)")
         }
-        return try decodeImportData(
+        let exportData = try decodeImportData(
             ProposeExportData.self, from: jsonData, supportedVersion: Self.supportedVersion, decoder: decoder
         )
+        if exportData.propose.signatureVersion == SignedMessageV2.signatureVersion {
+            struct File: Decodable { let propose: ReceivedCreatedAt }
+            do {
+                try JSONDecoder().decode(File.self, from: jsonData).propose.check()
+            } catch {
+                Logger.propose.warning("Import rejected: createdAt is not in the v2 form")
+                throw ImportFileError.unreadable
+            }
+        }
+        return exportData
     }
 
     /// Returns true only if the signature is cryptographically valid. Any error (malformed data etc.) is treated as invalid.
