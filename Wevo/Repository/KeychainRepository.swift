@@ -313,9 +313,10 @@ final class KeychainRepositoryImpl: KeychainRepository {
         do {
             return try getUntaggedPrivateKey(id: id)
         } catch KeychainError.itemNotFound {
-            _ = try usableTaggedMetadata(id: id)
+            let metadata = try usableTaggedMetadata(id: id)
             let key = try JSONDecoder().decode(TaggedPrivateKey.self, from: taggedPrivateKeyItems.data(id: id))
-            guard let suiteID = SignatureSuiteID(tag: key.suite, publicKeys: []) else {
+            // The two items sync on their own, so they can disagree.
+            guard key.suite == metadata.suite, let suiteID = SignatureSuiteID(tag: key.suite, publicKeys: []) else {
                 throw ReadOnlyRecordError.cannotVerify
             }
             return PrivateKeyMaterial(suiteID: suiteID, bytes: key.privateKey)

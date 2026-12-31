@@ -97,6 +97,23 @@ struct KeychainTaggedTests {
         #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id) }
     }
 
+    /// Runs for no suite until a second one is added.
+    @Test(arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
+    func testKeyOfAnotherSuiteThanItsMetadataIsNotUsed(suiteID: SignatureSuiteID) throws {
+        let services = makeServices()
+        let repo = KeychainRepositoryImpl(services: services)
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: true) }
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: .make(suiteID))
+        let others = SignatureSuiteID.allCases.map(\.rawValue).filter { $0 != suiteID.rawValue } + ["future-v1"]
+
+        for other in others {
+            try KeychainItems(service: services.taggedPrivateKey).replace(
+                Data(#"{"privateKey":"AQID","suite":"\#(other)"}"#.utf8), id: id
+            )
+            #expect(throws: ReadOnlyRecordError.cannotVerify, "\(other)") { try repo.getPrivateKey(id: id) }
+        }
+    }
+
     @Test func testP256AndTaggedIdentitiesAreListedTogether() throws {
         let services = makeServices()
         let repo = KeychainRepositoryImpl(services: services)
