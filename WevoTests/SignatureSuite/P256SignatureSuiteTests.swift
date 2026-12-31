@@ -57,6 +57,17 @@ struct P256SignatureSuiteTests {
         #expect(throws: (any Error).self) { try key.signature(for: message) }
     }
 
+    /// Only one suite exists so far. A new one is checked here as soon as it is added.
+    @Test(arguments: SignatureSuiteID.allCases)
+    func testOnlyP256KeysAreWrittenWithoutATag(suiteID: SignatureSuiteID) throws {
+        let key = PrivateKeyMaterial(suiteID: suiteID, bytes: P256KeyVector.privateKey)
+        if suiteID == .p256V1 {
+            #expect(try key.untaggedP256Bytes == P256KeyVector.privateKey)
+        } else {
+            #expect(throws: PrivateKeyMaterial.UntaggedStorageError.notP256) { try key.untaggedP256Bytes }
+        }
+    }
+
     @Test func testReadsRawAndX963PrivateKeysForMigration() {
         #expect(P256SignatureSuite.rawPrivateKey(fromRawOrX963: P256KeyVector.privateKey) == P256KeyVector.privateKey)
         #expect(P256SignatureSuite.rawPrivateKey(fromRawOrX963: P256KeyVector.x963PrivateKey) == P256KeyVector.privateKey)

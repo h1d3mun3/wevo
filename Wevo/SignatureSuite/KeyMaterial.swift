@@ -55,6 +55,24 @@ nonisolated struct PrivateKeyMaterial: Equatable {
     let suiteID: SignatureSuiteID
     let bytes: Data
 
+    enum UntaggedStorageError: Error, LocalizedError {
+        case notP256
+
+        var errorDescription: String? {
+            "This key cannot be saved in this format."
+        }
+    }
+
+    /// The bytes for a place that has no room for the suite and is read as P-256: the existing
+    /// Keychain service and version 1 identity files. Always use this to write there, so that a key
+    /// of another suite can never be stored as if it were a P-256 key.
+    var untaggedP256Bytes: Data {
+        get throws {
+            guard suiteID == .p256V1 else { throw UntaggedStorageError.notP256 }
+            return bytes
+        }
+    }
+
     static func make(_ suiteID: SignatureSuiteID) -> PrivateKeyMaterial {
         PrivateKeyMaterial(suiteID: suiteID, bytes: suiteID.suite.makePrivateKey())
     }

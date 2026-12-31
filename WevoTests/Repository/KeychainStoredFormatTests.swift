@@ -166,6 +166,20 @@ extension KeychainRepositoryTests {
         #expect(throws: (any Error).self) { try repo.signMessage("message", withIdentityId: id) }
     }
 
+    /// Runs for no suite until a second one is added.
+    @Test(arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
+    func testCreateStoresNothingForAnotherSuite(suiteID: SignatureSuiteID) {
+        let repo = KeychainRepositoryImpl()
+        let id = UUID()
+        defer { try? repo.deleteIdentityKey(id: id) }
+
+        #expect(throws: PrivateKeyMaterial.UntaggedStorageError.notP256) {
+            try repo.createIdentity(id: id, nickname: "Alice", privateKey: .make(suiteID))
+        }
+        #expect(throws: KeychainError.itemNotFound) { try repo.getIdentity(id: id) }
+        #expect(throws: KeychainError.itemNotFound) { try repo.getPrivateKey(id: id) }
+    }
+
     @Test func testCreateRejectsInvalidPrivateKeyWithoutStoring() {
         let repo = KeychainRepositoryImpl()
         for key in [Data(), Data(repeating: 1, count: 16), P256KeyVector.x963PrivateKey] {

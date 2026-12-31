@@ -70,8 +70,10 @@ final class KeychainRepositoryImpl: KeychainRepository {
 
     /// Save an IdentityKey
     private func saveIdentityKey(_ item: IdentityKeyChainItem) throws {
+        // First, so that a refused key leaves no metadata behind.
+        let privateKey = try item.privateKey.untaggedP256Bytes
         try saveIdentityMetadata(item)
-        try savePrivateKey(item)
+        try savePrivateKey(privateKey, id: item.id)
     }
 
     /// Save IdentityKey metadata
@@ -105,14 +107,14 @@ final class KeychainRepositoryImpl: KeychainRepository {
     }
     
     /// Save the private key
-    private func savePrivateKey(_ item: IdentityKeyChainItem) throws {
+    private func savePrivateKey(_ privateKey: Data, id: UUID) throws {
         let encoder = JSONEncoder()
-        let privateKeyData = try encoder.encode(PrivateKeyData(privateKey: item.privateKey.bytes))
+        let privateKeyData = try encoder.encode(PrivateKeyData(privateKey: privateKey))
         
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: servicePrivateKey,
-            kSecAttrAccount as String: item.id.uuidString,
+            kSecAttrAccount as String: id.uuidString,
             kSecValueData as String: privateKeyData,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
             kSecAttrSynchronizable as String: true

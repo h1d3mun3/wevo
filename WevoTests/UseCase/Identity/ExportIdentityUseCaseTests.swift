@@ -73,6 +73,17 @@ struct ExportIdentityUseCaseTests {
         }
     }
 
+    @Test("Refuses a key that is not P-256 (runs for no suite until a second one is added)",
+          arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
+    func executeRefusesAnotherSuite(suiteID: SignatureSuiteID) {
+        mockKeychainRepository.getPrivateKeyResult = .make(suiteID)
+        let useCase = ExportIdentityUseCaseImpl(keychainRepository: mockKeychainRepository)
+
+        #expect(throws: PrivateKeyMaterial.UntaggedStorageError.notP256) {
+            _ = try useCase.execute(identity: identity, passphrase: "correct-horse-battery")
+        }
+    }
+
     @Test("Returns error when private key retrieval fails")
     func executeFailsWhenPrivateKeyNotFound() {
         mockKeychainRepository.getPrivateKeyError = KeychainError.itemNotFound

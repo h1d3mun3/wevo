@@ -18,7 +18,7 @@ struct ExportIdentityUseCaseImpl: ExportIdentityUseCase {
     /// is AES-GCM sealed under a PBKDF2 key derived from `passphrase`; metadata stays cleartext.
     func execute(identity: Identity, passphrase: String) throws -> URL {
         let privateKey = try keychainRepository.getPrivateKey(id: identity.id)
-        let (salt, sealed) = try IdentityExportCrypto.encrypt(privateKey.bytes, passphrase: passphrase)
+        let (salt, sealed) = try IdentityExportCrypto.encrypt(privateKey.untaggedP256Bytes, passphrase: passphrase)
 
         let export = IdentityEncryptedExport(
             version: IdentityEncryptedExport.currentVersion,
