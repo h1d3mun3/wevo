@@ -96,8 +96,9 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
         // overwrite an existing private key, and a malformed/tampered file must never destroy one.
         // A tagged one is never replaced, usable or not: its ID cannot also hold the P-256 key of
         // this file, so the import would fail after the delete.
-        // If the list cannot be read, `createIdentity` still refuses an ID that is in use.
-        let existing = ((try? keychainRepository.getAllIdentities()) ?? []).filter { $0.id == exportData.id }
+        // Only this ID is read, so that another identity's broken metadata does not get in the way.
+        // If it cannot be read, `createIdentity` still refuses an ID that is in use.
+        let existing = (try? keychainRepository.getIdentities(id: exportData.id)) ?? []
         guard !existing.contains(where: \.isTagged) else {
             throw ImportIdentityFromExportUseCaseError.existingIdentityCannotBeReplaced
         }

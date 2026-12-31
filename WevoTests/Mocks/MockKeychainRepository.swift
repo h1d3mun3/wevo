@@ -96,6 +96,11 @@ class MockKeychainRepository: KeychainRepository {
         return result
     }
 
+    /// Answers from `getAllIdentitiesResult`.
+    func getIdentities(id: UUID) throws -> [Identity] {
+        getAllIdentitiesResult.filter { $0.id == id }
+    }
+
     func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
         if let error = getPrivateKeyError {
             throw error

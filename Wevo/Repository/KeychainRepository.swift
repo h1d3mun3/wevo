@@ -55,6 +55,8 @@ protocol KeychainRepository {
     func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
     func getAllIdentities() throws -> [Identity]
     func getIdentity(id: UUID) throws -> Identity
+    /// Every identity with this ID: sync can bring together a P-256 one and a tagged one.
+    func getIdentities(id: UUID) throws -> [Identity]
     func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial
     func updateNickname(id: UUID, newNickname: String) throws
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws
@@ -290,6 +292,18 @@ final class KeychainRepositoryImpl: KeychainRepository {
         } catch KeychainError.itemNotFound {
             return taggedIdentity(id: id, data: try taggedMetadataItems.data(id: id))
         }
+    }
+
+    func getIdentities(id: UUID) throws -> [Identity] {
+        var identities: [Identity] = []
+        do {
+            let metadata = try getIdentityMetadata(id: id)
+            identities.append(Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey))
+        } catch KeychainError.itemNotFound {}
+        do {
+            identities.append(taggedIdentity(id: id, data: try taggedMetadataItems.data(id: id)))
+        } catch KeychainError.itemNotFound {}
+        return identities
     }
 
     /// Metadata that a later version wrote differently still gives an identity, so that the user can

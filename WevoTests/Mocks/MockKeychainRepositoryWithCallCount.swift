@@ -31,6 +31,10 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.getIdentity(id: id)
     }
 
+    func getIdentities(id: UUID) throws -> [Identity] {
+        try base.getIdentities(id: id)
+    }
+
     func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
         try base.getPrivateKey(id: id)
     }

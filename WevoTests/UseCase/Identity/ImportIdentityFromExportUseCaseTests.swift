@@ -139,6 +139,24 @@ struct ImportIdentityFromExportUseCaseTests {
         #expect(!mockKeychainRepository.createIdentityCalled)
     }
 
+    #if targetEnvironment(simulator)
+    @Test("Metadata of another identity that cannot be decoded does not stop a replacement")
+    func executeReplacesBesideUndecodableMetadata() throws {
+        let services = KeychainServices(prefix: "WevoTests.\(UUID().uuidString)")
+        let repo = KeychainRepositoryImpl(services: services)
+        defer { try? repo.deleteAllIdentityKeys() }
+        let (export, priv) = try Self.makeEncryptedExport(nickname: "New Key", passphrase: "pass1234abcd")
+        try repo.createIdentity(id: export.id, nickname: "Old Key", privateKey: .make(.p256V1))
+        try KeychainItems(service: services.p256Metadata).add(Data("{}".utf8), id: UUID())
+
+        try ImportIdentityFromExportUseCaseImpl(keychainRepository: repo)
+            .execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: true)
+
+        #expect(try repo.getIdentity(id: export.id).nickname == "New Key")
+        #expect(try repo.getPrivateKey(id: export.id).bytes == priv)
+    }
+    #endif
+
     @Test("readFromFile rejects the legacy plaintext format (B案)")
     func readFromFileRejectsLegacy() throws {
         let legacy = IdentityPlainExport(id: UUID(), nickname: "Old", publicKey: "PK", privateKey: "AAAA", exportedAt: .now)
