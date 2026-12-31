@@ -25,7 +25,7 @@ struct ImportContactFromExportUseCaseTests {
         let mockRepository = MockContactRepository()
         let exportData = ContactExportData(
             version: 1,
-            publicKey: "SOME_PUBLIC_KEY",
+            publicKey: testKey("SOME_PUBLIC_KEY"),
             exportedAt: .now
         )
         let useCase = ImportContactFromExportUseCaseImpl(contactRepository: mockRepository)
@@ -36,13 +36,13 @@ struct ImportContactFromExportUseCaseTests {
         // Assert
         #expect(mockRepository.createCalled == true)
         #expect(mockRepository.createdContact?.nickname == "Alice")
-        #expect(mockRepository.createdContact?.publicKey == "SOME_PUBLIC_KEY")
+        #expect(mockRepository.createdContact?.publicKey == testKey("SOME_PUBLIC_KEY"))
     }
 
     @Test func testTrimsNickname() throws {
         // Arrange
         let mockRepository = MockContactRepository()
-        let exportData = ContactExportData(version: 1, publicKey: "pk", exportedAt: .now)
+        let exportData = ContactExportData(version: 1, publicKey: testKey("pk"), exportedAt: .now)
         let useCase = ImportContactFromExportUseCaseImpl(contactRepository: mockRepository)
 
         // Act
@@ -55,7 +55,7 @@ struct ImportContactFromExportUseCaseTests {
     @Test func testAssignsNewUUIDToImportedContact() throws {
         // Arrange
         let mockRepository = MockContactRepository()
-        let exportData = ContactExportData(version: 1, publicKey: "pk", exportedAt: .now)
+        let exportData = ContactExportData(version: 1, publicKey: testKey("pk"), exportedAt: .now)
         let useCase = ImportContactFromExportUseCaseImpl(contactRepository: mockRepository)
 
         // Act
@@ -68,7 +68,7 @@ struct ImportContactFromExportUseCaseTests {
     @Test func testTwoImportsOfSameExportGetDifferentIDs() throws {
         // Arrange
         let mockRepository = MockContactRepository()
-        let exportData = ContactExportData(version: 1, publicKey: "pk", exportedAt: .now)
+        let exportData = ContactExportData(version: 1, publicKey: testKey("pk"), exportedAt: .now)
         let useCase = ImportContactFromExportUseCaseImpl(contactRepository: mockRepository)
 
         // Act
@@ -86,7 +86,7 @@ struct ImportContactFromExportUseCaseTests {
         // Arrange
         let mockRepository = MockContactRepository()
         mockRepository.createError = NSError(domain: "Test", code: -1)
-        let exportData = ContactExportData(version: 1, publicKey: "pk", exportedAt: .now)
+        let exportData = ContactExportData(version: 1, publicKey: testKey("pk"), exportedAt: .now)
         let useCase = ImportContactFromExportUseCaseImpl(contactRepository: mockRepository)
 
         // Act & Assert
