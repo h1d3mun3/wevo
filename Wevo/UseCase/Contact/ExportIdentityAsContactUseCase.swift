@@ -13,6 +13,7 @@ protocol ExportIdentityAsContactUseCase {
 
 struct ExportIdentityAsContactUseCaseImpl: ExportIdentityAsContactUseCase {
     func execute(identity: Identity) throws -> URL {
+        guard !identity.isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
         let exportData = ContactExportData(
             version: 1,
             publicKey: identity.publicKey,

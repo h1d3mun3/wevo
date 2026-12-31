@@ -27,6 +27,7 @@ struct ResendProposeToServerUseCaseImpl {
 
 extension ResendProposeToServerUseCaseImpl: ResendProposeToServerUseCase {
     func execute(propose: Propose, serverURLs: [String]) async throws {
+        guard !propose.isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
         guard serverURLs.hasUsableServerURL else {
             throw ResendProposeToServerUseCaseError.invalidServerURL
         }

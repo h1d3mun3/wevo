@@ -12,6 +12,8 @@ struct Contact: Identifiable {
     var nickname: String
     var publicKey: String // JWK format
     let createdAt: Date
+    /// Whether this version cannot use the key, so that the contact can only be shown and deleted.
+    var isReadOnly = false
 
     var fingerprintDisplay: String {
         PublicKeyMaterial.fingerprintDisplay(for: publicKey)

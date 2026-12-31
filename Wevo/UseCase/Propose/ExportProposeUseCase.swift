@@ -14,6 +14,7 @@ protocol ExportProposeUseCase {
 
 struct ExportProposeUseCaseImpl: ExportProposeUseCase {
     func execute(propose: Propose, space: Space) throws -> URL {
+        guard !propose.isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
         let exportData = ProposeExportData(
             version: 1,
             propose: propose,
