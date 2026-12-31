@@ -45,13 +45,28 @@ protocol KeychainRepository {
     func verifySignature(_ signature: String, for message: String, withPublicKeyString publicKeyString: String) throws -> Bool
 }
 
-final class KeychainRepositoryImpl: KeychainRepository {
-    private let serviceMetadata = "com.wevo.identitykeys.metadata"
+/// The `kSecAttrService` names that identities are stored under. Permanent.
+struct KeychainServices {
+    let metadata: String
     /// Holds P-256 keys only, without a tag: older versions of the app read every item here as one
     /// (Decision 0008).
-    private let servicePrivateKey = "com.wevo.identitykeys.privatekey"
-    
-    init() {}
+    let privateKey: String
+
+    /// Only tests pass a prefix, which moves every service at once.
+    init(prefix: String = "com.wevo.identitykeys") {
+        metadata = "\(prefix).metadata"
+        privateKey = "\(prefix).privatekey"
+    }
+}
+
+final class KeychainRepositoryImpl: KeychainRepository {
+    private let serviceMetadata: String
+    private let servicePrivateKey: String
+
+    init(services: KeychainServices = KeychainServices()) {
+        serviceMetadata = services.metadata
+        servicePrivateKey = services.privateKey
+    }
     
     // MARK: - Save
     

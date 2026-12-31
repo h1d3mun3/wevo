@@ -10,8 +10,9 @@ import Foundation
 @Suite(.serialized)
 struct KeychainRepositoryTests {
 
+    /// Under service names of its own, so that no test here can reach a real identity.
     private func makeRepository() -> KeychainRepositoryImpl {
-        KeychainRepositoryImpl()
+        KeychainRepositoryImpl(services: KeychainServices(prefix: "WevoTests.\(UUID().uuidString)"))
     }
 
     private func makePrivateKey() -> PrivateKeyMaterial {
@@ -157,8 +158,8 @@ struct KeychainRepositoryTests {
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
         try repo.deleteIdentityKey(id: id)
 
-        #expect(throws: KeychainError.self) {
-            try repo.getPrivateKey(id: UUID())
+        #expect(throws: KeychainError.itemNotFound) {
+            try repo.getPrivateKey(id: id)
         }
     }
 

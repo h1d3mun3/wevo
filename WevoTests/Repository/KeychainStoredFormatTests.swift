@@ -15,7 +15,7 @@ import Testing
 /// What is in the Keychain, byte for byte. Devices with other app versions read the same items
 /// through iCloud Keychain, so neither the bytes nor the attributes may change.
 ///
-/// An extension, because the suite is serialized and one of its tests deletes every identity.
+/// Unlike the rest of the suite, these use the real service names.
 extension KeychainRepositoryTests {
     private static let metadataService = "com.wevo.identitykeys.metadata"
     private static let privateKeyService = "com.wevo.identitykeys.privatekey"
