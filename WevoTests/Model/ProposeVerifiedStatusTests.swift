@@ -9,8 +9,8 @@ import Foundation
 
 struct ProposeVerifiedStatusTests {
 
-    private let creatorKey = "creatorKey"
-    private let counterpartyKey = "counterpartyKey"
+    private let creatorKey = testKey("creatorKey")
+    private let counterpartyKey = testKey("counterpartyKey")
 
     /// A verifier that accepts a signature only when its value is in `accepted`. (The message and
     /// key arguments are exercised too, but tests key off the signature string for clarity.)

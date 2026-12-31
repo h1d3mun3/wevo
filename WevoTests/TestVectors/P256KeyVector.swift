@@ -19,6 +19,8 @@ nonisolated enum P256KeyVector {
 
     /// The spelling every release writes.
     static let jwk = #"{"crv":"P-256","kty":"EC","x":"\#(x)","y":"\#(y)"}"#
+    /// The public key of the private key 6, for a second participant.
+    static let otherJWK = #"{"crv":"P-256","kty":"EC","x":"sBoXKnakYCyS0yQsuJfd4wJMdA3rshW0xrCq6Twikak","y":"6FwQdDI32tVv7A4t-6cDeRwA93Acfha9_XxIU4_Hf-I"}"#
     static let fingerprint = "2D:B9:DD:E2:11:10:DC:9F:1C:8A:EE:68:E7:AD:B4:89"
 
     /// Every other spelling that releases parse and verify with. They read `x` and `y` and nothing

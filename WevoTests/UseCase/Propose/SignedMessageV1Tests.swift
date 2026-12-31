@@ -20,8 +20,8 @@ struct SignedMessageV1Tests {
     private let message = "hello"
     /// SHA-256 of "hello"
     private let contentHash = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
-    private let creatorKey = #"{"crv":"P-256","kty":"EC","x":"creatorX","y":"creatorY"}"#
-    private let counterpartyKey = #"{"crv":"P-256","kty":"EC","x":"counterpartyX","y":"counterpartyY"}"#
+    private let creatorKey = P256KeyVector.jwk
+    private let counterpartyKey = P256KeyVector.otherJWK
     private let createdAt = Date(timeIntervalSince1970: 1789624800.123)
     private let createdAtString = "2026-09-17T06:00:00.123Z"
 

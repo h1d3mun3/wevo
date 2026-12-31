@@ -14,8 +14,8 @@ struct ProposeRowViewModelTests {
     private func makePropose(
         id: UUID = UUID(),
         spaceID: UUID = UUID(),
-        creatorPublicKey: String = "creatorPubKey",
-        counterpartyPublicKey: String = "counterpartyPubKey",
+        creatorPublicKey: String = testKey("creatorPubKey"),
+        counterpartyPublicKey: String = testKey("counterpartyPubKey"),
         counterpartySignSignature: String? = nil,
         creatorHonorSignature: String? = nil,
         counterpartyHonorSignature: String? = nil,
@@ -148,9 +148,9 @@ struct ProposeRowViewModelTests {
     }
 
     @Test func testShouldShowSignButtonTrueWhenCounterpartyAndProposed() {
-        let propose = makePropose(counterpartyPublicKey: "myKey", counterpartySignSignature: nil)
+        let propose = makePropose(counterpartyPublicKey: testKey("myKey"), counterpartySignSignature: nil)
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         vm.pendingServerUpdate = nil
         vm.signState = .idle
 
@@ -158,35 +158,35 @@ struct ProposeRowViewModelTests {
     }
 
     @Test func testShouldShowSignButtonFalseWhenCreator() {
-        let propose = makePropose(creatorPublicKey: "myKey", counterpartyPublicKey: "otherKey")
+        let propose = makePropose(creatorPublicKey: testKey("myKey"), counterpartyPublicKey: testKey("otherKey"))
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
 
         #expect(vm.shouldShowSignButton == false)
     }
 
     @Test func testShouldShowSignButtonFalseWhenPendingServerUpdate() {
-        let propose = makePropose(counterpartyPublicKey: "myKey", counterpartySignSignature: nil)
+        let propose = makePropose(counterpartyPublicKey: testKey("myKey"), counterpartySignSignature: nil)
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         vm.pendingServerUpdate = makeHashedPropose(for: propose)
 
         #expect(vm.shouldShowSignButton == false)
     }
 
     @Test func testShouldShowSignButtonFalseWhenSignSuccessIsTrue() {
-        let propose = makePropose(counterpartyPublicKey: "myKey", counterpartySignSignature: nil)
+        let propose = makePropose(counterpartyPublicKey: testKey("myKey"), counterpartySignSignature: nil)
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         vm.signState = .succeeded
 
         #expect(vm.shouldShowSignButton == false)
     }
 
     @Test func testShouldShowSignButtonFalseWhenAlreadySigned() {
-        let propose = makePropose(counterpartyPublicKey: "myKey", counterpartySignSignature: "existingSig")
+        let propose = makePropose(counterpartyPublicKey: testKey("myKey"), counterpartySignSignature: "existingSig")
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
 
         #expect(vm.shouldShowSignButton == false)
     }
@@ -256,34 +256,34 @@ struct ProposeRowViewModelTests {
     }
 
     @Test func testHasLocallyHonoredTrueWhenCreatorHasHonorSignature() {
-        let propose = makePropose(creatorPublicKey: "myKey", creatorHonorSignature: "honorSig")
+        let propose = makePropose(creatorPublicKey: testKey("myKey"), creatorHonorSignature: "honorSig")
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         #expect(vm.hasLocallyHonored == true)
     }
 
     @Test func testHasLocallyHonoredFalseWhenCreatorHasNoHonorSignature() {
-        let propose = makePropose(creatorPublicKey: "myKey")
+        let propose = makePropose(creatorPublicKey: testKey("myKey"))
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         #expect(vm.hasLocallyHonored == false)
     }
 
     @Test func testHasLocallyHonoredTrueWhenCounterpartyHasHonorSignature() {
         let propose = makePropose(
-            counterpartyPublicKey: "myKey",
+            counterpartyPublicKey: testKey("myKey"),
             counterpartySignSignature: "signSig",
             counterpartyHonorSignature: "honorSig"
         )
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         #expect(vm.hasLocallyHonored == true)
     }
 
     @Test func testHasLocallyHonoredFalseWhenCounterpartyHasNoHonorSignature() {
-        let propose = makePropose(counterpartyPublicKey: "myKey", counterpartySignSignature: "signSig")
+        let propose = makePropose(counterpartyPublicKey: testKey("myKey"), counterpartySignSignature: "signSig")
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         #expect(vm.hasLocallyHonored == false)
     }
 
@@ -296,27 +296,27 @@ struct ProposeRowViewModelTests {
     }
 
     @Test func testHasLocallyPartedTrueWhenCreatorHasPartSignature() {
-        let propose = makePropose(creatorPublicKey: "myKey", creatorPartSignature: "partSig")
+        let propose = makePropose(creatorPublicKey: testKey("myKey"), creatorPartSignature: "partSig")
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         #expect(vm.hasLocallyParted == true)
     }
 
     @Test func testHasLocallyPartedFalseWhenCreatorHasNoPartSignature() {
-        let propose = makePropose(creatorPublicKey: "myKey")
+        let propose = makePropose(creatorPublicKey: testKey("myKey"))
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         #expect(vm.hasLocallyParted == false)
     }
 
     @Test func testHasLocallyPartedTrueWhenCounterpartyHasPartSignature() {
         let propose = makePropose(
-            counterpartyPublicKey: "myKey",
+            counterpartyPublicKey: testKey("myKey"),
             counterpartySignSignature: "signSig",
             counterpartyPartSignature: "partSig"
         )
         let vm = makeViewModel(propose: propose)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
         #expect(vm.hasLocallyParted == true)
     }
 
@@ -372,9 +372,9 @@ struct ProposeRowViewModelTests {
     @Test func testCheckServerStatusLocalOnlyRestoresHonorStateFromRepository() async {
         let proposeID = UUID()
         // Stale row seed: I (creator) have not honored yet.
-        let stalePropose = makePropose(id: proposeID, creatorPublicKey: "myKey", counterpartySignSignature: "signSig")
+        let stalePropose = makePropose(id: proposeID, creatorPublicKey: testKey("myKey"), counterpartySignSignature: "signSig")
         // The store already holds my honor signature.
-        let freshPropose = makePropose(id: proposeID, creatorPublicKey: "myKey", counterpartySignSignature: "signSig", creatorHonorSignature: "creatorHonorSig")
+        let freshPropose = makePropose(id: proposeID, creatorPublicKey: testKey("myKey"), counterpartySignSignature: "signSig", creatorHonorSignature: "creatorHonorSig")
 
         let deps = MockDependencyContainer()
         let mockRepo = deps.proposeRepository as! MockProposeRepository
@@ -382,7 +382,7 @@ struct ProposeRowViewModelTests {
 
         let localSpace = Space(id: UUID(), name: "Local", url: "", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
         let vm = makeViewModel(propose: stalePropose, space: localSpace, deps: deps)
-        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: "myKey")
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
 
         await vm.checkServerStatus()
 

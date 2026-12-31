@@ -12,8 +12,8 @@ import Testing
 struct SignedMessageLayoutTests {
     nonisolated private static let vectors = SignedMessageV2Vectors.shared
     nonisolated private static let mldsaKeys = vectors.keys.map(\.publicKey)
-    nonisolated private static let p256Key = #"{"crv":"P-256","kty":"EC","x":"x","y":"y"}"#
-    nonisolated private static let otherP256Key = #"{"crv":"P-256","kty":"EC","x":"x2","y":"y2"}"#
+    nonisolated private static let p256Key = P256KeyVector.jwk
+    nonisolated private static let otherP256Key = P256KeyVector.otherJWK
 
     nonisolated struct Case {
         let version: Int

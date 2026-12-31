@@ -13,8 +13,8 @@ struct PartProposeUseCaseTests {
 
     private func makePropose(
         id: UUID = UUID(),
-        creatorPublicKey: String = "creatorKey",
-        counterpartyPublicKey: String = "counterpartyKey"
+        creatorPublicKey: String = testKey("creatorKey"),
+        counterpartyPublicKey: String = testKey("counterpartyKey")
     ) -> Propose {
         Propose(
             id: id,
@@ -35,9 +35,9 @@ struct PartProposeUseCaseTests {
 
         let proposeID = UUID()
         let identityID = UUID()
-        let propose = makePropose(id: proposeID, creatorPublicKey: "creatorKey")
+        let propose = makePropose(id: proposeID, creatorPublicKey: testKey("creatorKey"))
 
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: "creatorKey")
+        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageResult = "partSig"
 
         let mockRepo = MockProposeRepository()
@@ -47,7 +47,7 @@ struct PartProposeUseCaseTests {
 
         #expect(mockAPI.partProposeCalled == true)
         #expect(mockAPI.partProposeProposeID == proposeID)
-        #expect(mockAPI.partProposeinput?.publicKey == "creatorKey")
+        #expect(mockAPI.partProposeinput?.publicKey == testKey("creatorKey"))
         #expect(mockAPI.partProposeinput?.signature == "partSig")
     }
 
@@ -57,9 +57,9 @@ struct PartProposeUseCaseTests {
 
         let proposeID = UUID()
         let identityID = UUID()
-        let propose = makePropose(id: proposeID, creatorPublicKey: "creatorKey")
+        let propose = makePropose(id: proposeID, creatorPublicKey: testKey("creatorKey"))
 
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: "creatorKey")
+        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageResult = "sig"
 
         let mockRepo = MockProposeRepository()
@@ -71,14 +71,14 @@ struct PartProposeUseCaseTests {
         let signedMessage = mockKeychain.signMessageCalledWithMessage ?? ""
         #expect(signedMessage.hasPrefix("parted."))
         #expect(signedMessage.contains(proposeID.uuidString))
-        #expect(signedMessage.contains("creatorKey"))  // signerPublicKey embedded in v1 message
+        #expect(signedMessage.contains(testKey("creatorKey")))  // signerPublicKey embedded in v1 message
     }
 
     @Test func testLocalOnlyModeWhenServerURLsInvalid() async throws {
         let mockKeychain = MockKeychainRepository()
         let mockAPI = MockProposeAPIClient()
 
-        mockKeychain.getIdentityResult = Identity(id: UUID(), nickname: "Alice", publicKey: "creatorKey")
+        mockKeychain.getIdentityResult = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
 
         let mockRepo = MockProposeRepository()
         let useCase = PartProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
@@ -107,7 +107,7 @@ struct PartProposeUseCaseTests {
         let mockKeychain = MockKeychainRepository()
         let mockAPI = MockProposeAPIClient()
 
-        mockKeychain.getIdentityResult = Identity(id: UUID(), nickname: "Alice", publicKey: "creatorKey")
+        mockKeychain.getIdentityResult = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageError = KeychainError.biometricAuthFailed
 
         let mockRepo = MockProposeRepository()
@@ -123,7 +123,7 @@ struct PartProposeUseCaseTests {
         let mockKeychain = MockKeychainRepository()
         let mockAPI = MockProposeAPIClient()
 
-        mockKeychain.getIdentityResult = Identity(id: UUID(), nickname: "Alice", publicKey: "creatorKey")
+        mockKeychain.getIdentityResult = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageResult = "sig"
         mockAPI.partProposeerror = NSError(domain: "API", code: 409)
 
@@ -141,10 +141,10 @@ struct PartProposeUseCaseTests {
         let mockRepo = MockProposeRepository()
         let identityID = UUID()
 
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: "creatorKey")
+        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageResult = "creatorPartSig"
 
-        let propose = makePropose(creatorPublicKey: "creatorKey", counterpartyPublicKey: "counterpartyKey")
+        let propose = makePropose(creatorPublicKey: testKey("creatorKey"), counterpartyPublicKey: testKey("counterpartyKey"))
         let useCase = PartProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
         try await useCase.execute(propose: propose, identityID: identityID, serverURLs: ["https://example.com"])
@@ -159,10 +159,10 @@ struct PartProposeUseCaseTests {
         let mockRepo = MockProposeRepository()
         let identityID = UUID()
 
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Bob", publicKey: "counterpartyKey")
+        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Bob", publicKey: testKey("counterpartyKey"))
         mockKeychain.signMessageResult = "counterpartyPartSig"
 
-        let propose = makePropose(creatorPublicKey: "creatorKey", counterpartyPublicKey: "counterpartyKey")
+        let propose = makePropose(creatorPublicKey: testKey("creatorKey"), counterpartyPublicKey: testKey("counterpartyKey"))
         let useCase = PartProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
         try await useCase.execute(propose: propose, identityID: identityID, serverURLs: ["https://example.com"])
@@ -180,9 +180,9 @@ struct PartProposeUseCaseTests {
             id: UUID(),
             spaceID: UUID(),
             message: "test",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
-            counterpartyPublicKey: "counterpartyKey",
+            counterpartyPublicKey: testKey("counterpartyKey"),
             counterpartySignSignature: nil,
             createdAt: .now,
             updatedAt: .now
@@ -206,15 +206,15 @@ struct PartProposeUseCaseTests {
         let identityID = UUID()
 
         // Stale in-memory copy (no honor signature).
-        let stalePropose = makePropose(id: proposeID, creatorPublicKey: "creatorKey")
+        let stalePropose = makePropose(id: proposeID, creatorPublicKey: testKey("creatorKey"))
         // Fresher persisted copy carrying an honor signature recorded after the row was seeded.
         let freshPropose = Propose(
             id: proposeID,
             spaceID: stalePropose.spaceID,
             message: "test",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
-            counterpartyPublicKey: "counterpartyKey",
+            counterpartyPublicKey: testKey("counterpartyKey"),
             counterpartySignSignature: "signedSig",
             creatorHonorSignature: "creatorHonorSig",
             creatorHonorTimestamp: "2026-01-01T00:00:00Z",
@@ -223,7 +223,7 @@ struct PartProposeUseCaseTests {
         )
         mockRepo.fetchByIDResult = freshPropose
 
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: "creatorKey")
+        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageResult = "creatorPartSig"
 
         let useCase = PartProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
@@ -240,7 +240,7 @@ struct PartProposeUseCaseTests {
         let mockRepo = MockProposeRepository()
         let identityID = UUID()
 
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: "creatorKey")
+        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageResult = "sig"
         mockRepo.updateError = NSError(domain: "Test", code: -1)
 

@@ -14,8 +14,8 @@ struct SignProposeUseCaseTests {
     /// Helper to generate a test Propose
     private func makePropose(
         id: UUID = UUID(),
-        creatorPublicKey: String = "creatorKey",
-        counterpartyPublicKey: String = "counterpartyKey",
+        creatorPublicKey: String = testKey("creatorKey"),
+        counterpartyPublicKey: String = testKey("counterpartyKey"),
         counterpartySignSignature: String? = nil
     ) -> Propose {
         Propose(
@@ -38,7 +38,7 @@ struct SignProposeUseCaseTests {
 
         let proposeID = UUID()
         let identityID = UUID()
-        let counterpartyKey = "counterpartyPubKey"
+        let counterpartyKey = testKey("counterpartyPubKey")
         let testPropose = makePropose(id: proposeID, counterpartyPublicKey: counterpartyKey)
 
         let testIdentity = Identity(id: identityID, nickname: "Bob", publicKey: counterpartyKey)
@@ -67,7 +67,7 @@ struct SignProposeUseCaseTests {
 
         let proposeID = UUID()
         let identityID = UUID()
-        let counterpartyKey = "counterpartyPubKey"
+        let counterpartyKey = testKey("counterpartyPubKey")
         let testPropose = makePropose(id: proposeID, counterpartyPublicKey: counterpartyKey)
 
         let testIdentity = Identity(id: identityID, nickname: "Bob", publicKey: counterpartyKey)
@@ -94,9 +94,9 @@ struct SignProposeUseCaseTests {
 
         let proposeID = UUID()
         let identityID = UUID()
-        let creatorKey = "creatorPubKey"
+        let creatorKey = testKey("creatorPubKey")
         // Creator attempts to Sign (counterpartyPublicKey is a different key)
-        let testPropose = makePropose(id: proposeID, creatorPublicKey: creatorKey, counterpartyPublicKey: "differentKey")
+        let testPropose = makePropose(id: proposeID, creatorPublicKey: creatorKey, counterpartyPublicKey: testKey("differentKey"))
 
         let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: creatorKey)
         mockKeychain.getIdentityResult = testIdentity
@@ -119,10 +119,10 @@ struct SignProposeUseCaseTests {
         let mockPropose = MockProposeRepository()
 
         let identityID = UUID()
-        let testPropose = makePropose(creatorPublicKey: "creatorKey", counterpartyPublicKey: "counterpartyKey")
+        let testPropose = makePropose(creatorPublicKey: testKey("creatorKey"), counterpartyPublicKey: testKey("counterpartyKey"))
 
         // Attempt to Sign with an unrelated key
-        let unrelatedIdentity = Identity(id: identityID, nickname: "Eve", publicKey: "unrelatedKey")
+        let unrelatedIdentity = Identity(id: identityID, nickname: "Eve", publicKey: testKey("unrelatedKey"))
         mockKeychain.getIdentityResult = unrelatedIdentity
 
         let useCase = SignProposeUseCaseImpl(
@@ -144,7 +144,7 @@ struct SignProposeUseCaseTests {
 
         let proposeID = UUID()
         let identityID = UUID()
-        let counterpartyKey = "counterpartyKey"
+        let counterpartyKey = testKey("counterpartyKey")
         let testPropose = makePropose(id: proposeID, counterpartyPublicKey: counterpartyKey)
 
         let testIdentity = Identity(id: identityID, nickname: "Bob", publicKey: counterpartyKey)
@@ -190,7 +190,7 @@ struct SignProposeUseCaseTests {
 
         let proposeID = UUID()
         let identityID = UUID()
-        let counterpartyKey = "counterpartyKey"
+        let counterpartyKey = testKey("counterpartyKey")
         let testPropose = makePropose(id: proposeID, counterpartyPublicKey: counterpartyKey)
 
         let testIdentity = Identity(id: identityID, nickname: "Bob", publicKey: counterpartyKey)
@@ -216,7 +216,7 @@ struct SignProposeUseCaseTests {
         let mockAPI = MockProposeAPIClient()
 
         let identityID = UUID()
-        let counterpartyKey = "counterpartyKey"
+        let counterpartyKey = testKey("counterpartyKey")
         let testPropose = makePropose(counterpartyPublicKey: counterpartyKey)
 
         let testIdentity = Identity(id: identityID, nickname: "Bob", publicKey: counterpartyKey)
@@ -260,7 +260,7 @@ struct SignProposeUseCaseTests {
         let mockAPI = MockProposeAPIClient()
 
         let counterpartyID = UUID()
-        mockKeychain.getIdentityResult = Identity(id: counterpartyID, nickname: "Bob", publicKey: "counterpartyKey")
+        mockKeychain.getIdentityResult = Identity(id: counterpartyID, nickname: "Bob", publicKey: testKey("counterpartyKey"))
 
         let useCase = SignProposeUseCaseImpl(
             keychainRepository: mockKeychain,

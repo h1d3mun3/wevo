@@ -40,9 +40,9 @@ struct ProposeExportImportRoundTripTests {
             id: UUID(),
             spaceID: UUID(),
             message: "Test message",
-            creatorPublicKey: "creatorKey",
+            creatorPublicKey: testKey("creatorKey"),
             creatorSignature: "creatorSig",
-            counterpartyPublicKey: "counterpartyKey",
+            counterpartyPublicKey: testKey("counterpartyKey"),
             counterpartySignSignature: nil,
             createdAt: createdAt,
             updatedAt: createdAt
