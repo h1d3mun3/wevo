@@ -307,57 +307,30 @@ final class KeychainRepositoryImpl: KeychainRepository {
     
     /// Delete the IdentityKey for a specific ID (both metadata and private key)
     func deleteIdentityKey(id: UUID) throws {
-        // Delete metadata
-        let metadataQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceMetadata,
-            kSecAttrAccount as String: id.uuidString,
-            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
-        ]
-        
-        let metadataStatus = SecItemDelete(metadataQuery as CFDictionary)
-        
-        // Delete private key
-        let privateKeyQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: servicePrivateKey,
-            kSecAttrAccount as String: id.uuidString,
-            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
-        ]
-
-        let privateKeyStatus = SecItemDelete(privateKeyQuery as CFDictionary)
-
-        // Throw if either operation failed with an error other than "not found"
-        guard (metadataStatus == errSecSuccess || metadataStatus == errSecItemNotFound) &&
-              (privateKeyStatus == errSecSuccess || privateKeyStatus == errSecItemNotFound) else {
-            throw KeychainError.unhandledError(status: metadataStatus)
-        }
+        try deleteItems(in: [serviceMetadata, servicePrivateKey], id: id)
     }
-    
+
     /// Delete all IdentityKeys (both metadata and private keys)
     func deleteAllIdentityKeys() throws {
-        // Delete metadata
-        let metadataQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: serviceMetadata,
-            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
-        ]
+        try deleteItems(in: [serviceMetadata, servicePrivateKey], id: nil)
+    }
 
-        let metadataStatus = SecItemDelete(metadataQuery as CFDictionary)
+    /// Deletes from every service, even after a failure, then throws the first failure. Items that
+    /// do not exist are not a failure. A nil `id` deletes everything in the services.
+    private func deleteItems(in services: [String], id: UUID?) throws {
+        var failure: OSStatus?
+        for service in services {
+            var query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
+            ]
+            if let id { query[kSecAttrAccount as String] = id.uuidString }
 
-        // Delete private keys
-        let privateKeyQuery: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: servicePrivateKey,
-            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
-        ]
-        
-        let privateKeyStatus = SecItemDelete(privateKeyQuery as CFDictionary)
-        
-        guard (metadataStatus == errSecSuccess || metadataStatus == errSecItemNotFound) &&
-              (privateKeyStatus == errSecSuccess || privateKeyStatus == errSecItemNotFound) else {
-            throw KeychainError.unhandledError(status: metadataStatus)
+            let status = SecItemDelete(query as CFDictionary)
+            if status != errSecSuccess, status != errSecItemNotFound, failure == nil { failure = status }
         }
+        if let failure { throw KeychainError.unhandledError(status: failure) }
     }
 }
 
