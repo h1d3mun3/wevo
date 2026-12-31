@@ -43,6 +43,18 @@ nonisolated enum P256KeyVector {
     /// `0x04 || x || y`, the public key format of builds before 1.0.0.
     static let x963Base64 = "BFFZC3pRUUDS14TIVghmj9/vjIL9H1vlJCFVSg3D0DPt4MF9qJBKcn2K4b82v4p5Jg0BLwDU2AiI0dC7RP2hbaQ="
 
+    /// Strings that no release can verify with, although a contact may hold them: the "Public Key"
+    /// field of a contact takes any text.
+    static let unverifiable = [
+        rawBase64,
+        x963Base64,
+        fingerprint,
+        #"{"crv":"P-256","kty":"EC","x":"AAAA","y":"AAAA"}"#,
+        #"{"crv":"P-256","kty":"EC","x":"\#(x)"}"#,
+        jwk + "extra",
+        "",
+    ]
+
     static let message = "Wevo v1 — 約束"
     static let signature = "MEUCIQC1WmgmQ3JNrcs2vLww1ZcDtld4X9B5jF8NIHQYI7fpSgIgLS3tTTe2g2qVuTl4ST8kuMsLYpNJ9d9hYvHx6WB/ugk="
 }

@@ -27,6 +27,14 @@ struct SignedMessageLayoutTests {
         Case(version: 2, keys: [mldsaKeys[0], p256Key]),
         Case(version: 3, keys: [mldsaKeys[0], mldsaKeys[1]]),
         Case(version: 0, keys: [p256Key, otherP256Key]),
+    ] + keysNotForV1.flatMap { key in
+        [Case(version: 1, keys: [key, p256Key]), Case(version: 1, keys: [p256Key, key])]
+    }
+    /// One such key is enough to refuse a v1 propose, whoever holds it.
+    nonisolated private static let keysNotForV1 = P256KeyVector.unverifiable + [
+        mldsaKeys[0],
+        // Calls itself ML-DSA, but has P-256 coordinates.
+        P256KeyVector.jwk.replacingOccurrences(of: #""EC""#, with: #""AKP""#),
     ]
     /// A valid v2 record cannot be verified before #154, so for now it is refused in the same way.
     nonisolated private static let notV1 = mislabelled + [Case(version: 2, keys: [mldsaKeys[0], mldsaKeys[1]])]
@@ -38,6 +46,41 @@ struct SignedMessageLayoutTests {
     @Test func testChoosesLayoutFromVersion() {
         #expect(layout(1, [Self.p256Key, Self.otherP256Key]) == .v1)
         #expect(layout(2, [Self.mldsaKeys[0], Self.mldsaKeys[1]]) == .v2)
+    }
+
+    /// Every spelling that releases verify with goes on being accepted, for either participant.
+    @Test(arguments: [P256KeyVector.jwk] + P256KeyVector.otherVerifiableSpellings)
+    func testV1AcceptsEverySpellingOfAP256Key(key: String) async throws {
+        #expect(layout(1, [key, Self.otherP256Key]) == .v1)
+        #expect(layout(1, [Self.otherP256Key, key]) == .v1)
+
+        // With real signatures, as another device made them.
+        let privateKey = PrivateKeyMaterial(suiteID: .p256V1, bytes: P256KeyVector.privateKey)
+        let id = UUID(), createdAt = Date(timeIntervalSince1970: 1_798_535_287.006)
+        let proposed = SignedMessage.proposed(
+            proposeID: id, contentHash: "message".sha256HashedString, creatorPublicKey: key,
+            counterpartyPublicKeys: [Self.otherP256Key], createdAt: createdAt
+        )
+        let timestamp = "2026-12-30T00:00:00.000Z"
+        let dissolved = SignedMessage.operation(
+            .dissolved, proposeID: id, contentHash: "message".sha256HashedString, signerPublicKey: key, timestamp: timestamp
+        )
+        let propose = Propose(
+            id: id, spaceID: UUID(), message: "message", creatorPublicKey: key,
+            creatorSignature: try privateKey.signature(for: Data(proposed.utf8)).base64EncodedString(),
+            counterpartyPublicKey: Self.otherP256Key,
+            creatorDissolveSignature: try privateKey.signature(for: Data(dissolved.utf8)).base64EncodedString(),
+            creatorDissolveTimestamp: timestamp, createdAt: createdAt, updatedAt: createdAt
+        )
+        let keychain = KeychainRepositoryImpl()
+        let proposes = MockProposeRepository()
+        try ImportProposeUseCaseImpl(proposeRepository: proposes, keychainRepository: keychain)
+            .execute(propose: propose, spaceID: UUID())
+        #expect(proposes.createdPropose?.creatorPublicKey == key)
+        let status = propose.verifiedLocalStatus {
+            (try? keychain.verifySignature($0, for: $1, withPublicKeyString: $2)) == true
+        }
+        #expect(status == .dissolved)
     }
 
     @Test(arguments: mislabelled)
@@ -117,6 +160,30 @@ struct SignedMessageLayoutTests {
         #expect(keychain.verifySignatureCalledWithMessages.isEmpty)
     }
 
+    /// The local record is fine, but the server names a key that v1 cannot be used with.
+    @Test(arguments: keysNotForV1)
+    func testMergeAndStatusCheckRejectServerRecordWithSuchAKey(key: String) async throws {
+        let local = propose(Case(version: 1, keys: [Self.p256Key, Self.otherP256Key]))
+        for keys in [[key, Self.otherP256Key], [Self.p256Key, key]] {
+            let keychain = MockKeychainRepository()
+            let proposes = MockProposeRepository()
+            let client = MockProposeAPIClient()
+            let server = serverPropose(for: propose(Case(version: 1, keys: keys)), signatureVersion: 1)
+            proposes.fetchByIDResult = local
+            client.getProposeResult = server
+
+            #expect(throws: MergeServerSignaturesIntoLocalProposeUseCaseError.conflictingProposeIdentity) {
+                try MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: proposes, keychainRepository: keychain)
+                    .execute(proposeID: local.id, serverPropose: server)
+            }
+            let result = try await CheckProposeServerStatusUseCaseImpl(keychainRepository: keychain, apiClient: client)
+                .execute(propose: local, serverURLs: ["https://example.com"], myPublicKey: local.creatorPublicKey)
+
+            #expect(proposes.updatedPropose == nil)
+            #expect(result.pendingServerUpdate == nil)
+        }
+    }
+
     /// The signatures themselves would verify, but the record does not say what they are.
     @Test func testMergeAndStatusCheckRejectV1RecordThatServerCallsV2() async throws {
         let keychain = MockKeychainRepository()
@@ -172,20 +239,23 @@ struct SignedMessageLayoutTests {
         #expect(proposes.updatedPropose == nil)
     }
 
-    @Test func testCreateRejectsMLDSACounterparty() async {
+    @Test(arguments: keysNotForV1.flatMap { [[p256Key, $0], [$0, p256Key]] })
+    func testCreateRejectsKeysNotForV1(keys: [String]) async {
         let keychain = MockKeychainRepository()
-        keychain.getIdentityResult = Identity(id: UUID(), nickname: "Me", publicKey: Self.p256Key)
+        keychain.getIdentityResult = Identity(id: UUID(), nickname: "Me", publicKey: keys[0])
         let spaces = MockSpaceRepository()
+        let proposes = MockProposeRepository()
         spaces.fetchByIDResult = Space(
             id: UUID(), name: "Space", url: "", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now
         )
         let useCase = CreateProposeUseCaseImpl(
-            keychainRepository: keychain, spaceRepository: spaces, proposeRepository: MockProposeRepository()
+            keychainRepository: keychain, spaceRepository: spaces, proposeRepository: proposes
         )
 
         await #expect(throws: SignedMessageLayout.Unsupported.versionDoesNotFitKeys) {
-            try await useCase.execute(identityID: UUID(), spaceID: UUID(), message: "hi", counterpartyPublicKey: Self.mldsaKeys[0])
+            try await useCase.execute(identityID: UUID(), spaceID: UUID(), message: "hi", counterpartyPublicKey: keys[1])
         }
+        #expect(proposes.createdPropose == nil)
         #expect(keychain.signMessageCalledWithMessage == nil)
     }
 }

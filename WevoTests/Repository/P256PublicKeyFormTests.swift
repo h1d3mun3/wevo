@@ -10,18 +10,6 @@ import Testing
 /// How each form of a P-256 public key found in released data behaves. Verifying needs no stored
 /// key, so nothing here touches the Keychain.
 struct P256PublicKeyFormTests {
-    /// The strings that no release can verify with, although a contact may hold them: the
-    /// "Public Key" field of a contact takes any text.
-    nonisolated private static let unverifiable = [
-        P256KeyVector.rawBase64,
-        P256KeyVector.x963Base64,
-        P256KeyVector.fingerprint,
-        #"{"crv":"P-256","kty":"EC","x":"AAAA","y":"AAAA"}"#,
-        #"{"crv":"P-256","kty":"EC","x":"UVkLelFRQNLXhMhWCGaP3--Mgv0fW-UkIVVKDcPQM-0"}"#,
-        P256KeyVector.jwk + "extra",
-        "",
-    ]
-
     private func verify(publicKey: String, message: String = P256KeyVector.message) throws -> Bool {
         try KeychainRepositoryImpl().verifySignature(
             P256KeyVector.signature, for: message, withPublicKeyString: publicKey
@@ -42,7 +30,7 @@ struct P256PublicKeyFormTests {
         #expect(try !verify(publicKey: publicKey, message: "other"))
     }
 
-    @Test(arguments: unverifiable)
+    @Test(arguments: P256KeyVector.unverifiable)
     func testOtherStringsCannotVerify(publicKey: String) {
         #expect(throws: KeychainError.invalidData) { try verify(publicKey: publicKey) }
     }
@@ -56,7 +44,7 @@ struct P256PublicKeyFormTests {
         #expect(contact(publicKey).publicKeyBase64 == P256KeyVector.rawBase64)
     }
 
-    @Test(arguments: unverifiable)
+    @Test(arguments: P256KeyVector.unverifiable)
     func testOtherStringsShowTheirBeginningAsFingerprint(publicKey: String) {
         let beginning = String(publicKey.prefix(16)) + "..."
         #expect(GetFingerprintUseCaseImpl().execute(jwkPublicKey: publicKey) == beginning)
