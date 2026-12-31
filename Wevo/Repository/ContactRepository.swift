@@ -77,6 +77,8 @@ final class ContactRepositoryImpl: ContactRepository {
                 throw ContactRepositoryError.contactNotFound(id)
             }
             return ContactConverter.toEntity(from: model)
+        } catch let error as ContactRepositoryError {
+            throw error
         } catch {
             throw ContactRepositoryError.fetchError(error)
         }

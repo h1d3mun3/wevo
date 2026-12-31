@@ -90,8 +90,13 @@ struct ContactRepositoryTests {
     }
 
     @Test func testFetchByID_throwsContactNotFound_whenMissing() throws {
-        #expect(throws: (any Error).self) {
-            _ = try repo.fetch(by: UUID())
+        let id = UUID()
+        let error = #expect(throws: ContactRepositoryError.self) {
+            _ = try repo.fetch(by: id)
+        }
+        guard case .contactNotFound(id) = error else {
+            Issue.record("Expected contactNotFound, got \(String(describing: error))")
+            return
         }
     }
 
