@@ -24,7 +24,7 @@ protocol ProposeRepository {
     func fetchAllOrphaned(validSpaceIDs: Set<UUID>) throws -> [Propose]
     func fetch(by id: UUID) throws -> Propose
     func update(_ propose: Propose) throws
-    func delete(by id: UUID) throws
+    func delete(_ propose: Propose) throws
     func deleteAll(for spaceID: UUID) throws
 }
 
@@ -154,7 +154,8 @@ final class ProposeRepositoryImpl: ProposeRepository {
     // MARK: - Delete
     
     /// Delete a Propose by a specific ID
-    func delete(by id: UUID) throws {
+    func delete(_ propose: Propose) throws {
+        let id = propose.id
         let predicate = #Predicate<ProposeSwiftData> { model in
             model.id == id
         }

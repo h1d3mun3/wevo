@@ -74,7 +74,7 @@ struct ContactListView: View {
         let useCase = DeleteContactUseCaseImpl(contactRepository: deps.contactRepository)
         do {
             for index in offsets {
-                try useCase.execute(id: contacts[index].id)
+                try useCase.execute(contacts[index])
             }
             loadContacts()
         } catch {

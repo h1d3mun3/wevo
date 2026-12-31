@@ -226,7 +226,7 @@ struct ProposeRepositoryTests {
             let propose = makePropose(spaceID: spaceID)
             try repo.create(propose, spaceID: spaceID)
 
-            try repo.delete(by: propose.id)
+            try repo.delete(propose)
 
             #expect(throws: ProposeRepositoryError.self) {
                 try repo.fetch(by: propose.id)
@@ -238,7 +238,7 @@ struct ProposeRepositoryTests {
         let (repo, container) = try makeRepository()
         _ = withExtendedLifetime(container) {
             #expect(throws: ProposeRepositoryError.self) {
-                try repo.delete(by: UUID())
+                try repo.delete(makePropose())
             }
         }
     }

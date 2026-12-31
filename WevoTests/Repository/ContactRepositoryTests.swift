@@ -126,7 +126,7 @@ struct ContactRepositoryTests {
         let contact = makeContact(nickname: "Alice")
         try repo.create(contact)
 
-        try repo.delete(by: contact.id)
+        try repo.delete(contact)
 
         #expect(try repo.fetchAll().isEmpty)
     }
@@ -137,7 +137,7 @@ struct ContactRepositoryTests {
         try repo.create(c1)
         try repo.create(c2)
 
-        try repo.delete(by: c1.id)
+        try repo.delete(c1)
 
         let all = try repo.fetchAll()
         #expect(all.count == 1)
@@ -146,7 +146,7 @@ struct ContactRepositoryTests {
 
     @Test func testDelete_throwsContactNotFound_whenMissing() throws {
         #expect(throws: (any Error).self) {
-            try repo.delete(by: UUID())
+            try repo.delete(makeContact())
         }
     }
 }

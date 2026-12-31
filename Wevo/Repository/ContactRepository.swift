@@ -21,7 +21,7 @@ protocol ContactRepository {
     func fetchAll() throws -> [Contact]
     func fetch(by id: UUID) throws -> Contact
     func update(_ contact: Contact) throws
-    func delete(by id: UUID) throws
+    func delete(_ contact: Contact) throws
 }
 
 /// Repository providing CRUD operations for Contact using SwiftData
@@ -112,7 +112,8 @@ final class ContactRepositoryImpl: ContactRepository {
 
     // MARK: - Delete
 
-    func delete(by id: UUID) throws {
+    func delete(_ contact: Contact) throws {
+        let id = contact.id
         let predicate = #Predicate<ContactSwiftData> { model in
             model.id == id
         }

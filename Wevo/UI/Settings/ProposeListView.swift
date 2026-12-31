@@ -81,7 +81,7 @@ struct ProposeListView: View {
     private func deletePropose(_ propose: Propose) {
         let deleteProposeUseCase = DeleteProposeUseCaseImpl(proposeRepository: deps.proposeRepository)
         do {
-            try deleteProposeUseCase.execute(id: propose.id)
+            try deleteProposeUseCase.execute(propose)
             Logger.propose.info("Propose deleted: \(propose.id, privacy: .private)")
             onDelete()
         } catch {

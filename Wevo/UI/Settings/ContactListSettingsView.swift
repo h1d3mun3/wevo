@@ -48,7 +48,7 @@ struct ContactListSettingsView: View {
     private func deleteContact(_ contact: Contact) {
         let useCase = DeleteContactUseCaseImpl(contactRepository: deps.contactRepository)
         do {
-            try useCase.execute(id: contact.id)
+            try useCase.execute(contact)
             Logger.contact.info("Contact deleted: \(contact.id, privacy: .private)")
             onDelete()
         } catch {

@@ -10,19 +10,22 @@ import Foundation
 @testable import Wevo
 
 struct DeleteProposeUseCaseTests {
+    private let propose = Propose(
+            id: UUID(), spaceID: UUID(), message: "message", creatorPublicKey: "creator", creatorSignature: "sig",
+            counterpartyPublicKey: "counterparty", createdAt: .now, updatedAt: .now
+        )
 
     @Test func testCallsDeleteWithCorrectID() async throws {
         // Arrange
         let mockRepository = MockProposeRepository()
         let useCase = DeleteProposeUseCaseImpl(proposeRepository: mockRepository)
-        let testID = UUID()
 
         // Act
-        try useCase.execute(id: testID)
+        try useCase.execute(propose)
 
         // Assert
         #expect(mockRepository.deleteCalled == true)
-        #expect(mockRepository.deletedID == testID)
+        #expect(mockRepository.deletedID == propose.id)
     }
 
     @Test func testThrowsWhenRepositoryThrows() async throws {
@@ -33,7 +36,7 @@ struct DeleteProposeUseCaseTests {
 
         // Act & Assert
         #expect(throws: NSError.self) {
-            try useCase.execute(id: UUID())
+            try useCase.execute(propose)
         }
     }
 }
