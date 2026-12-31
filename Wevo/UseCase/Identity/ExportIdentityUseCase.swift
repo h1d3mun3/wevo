@@ -17,8 +17,8 @@ struct ExportIdentityUseCaseImpl: ExportIdentityUseCase {
     /// Exports the identity as a passphrase-encrypted `.wevo-identity` envelope. The private key
     /// is AES-GCM sealed under a PBKDF2 key derived from `passphrase`; metadata stays cleartext.
     func execute(identity: Identity, passphrase: String) throws -> URL {
-        let privateKeyData = try keychainRepository.getPrivateKey(id: identity.id)
-        let (salt, sealed) = try IdentityExportCrypto.encrypt(privateKeyData, passphrase: passphrase)
+        let privateKey = try keychainRepository.getPrivateKey(id: identity.id)
+        let (salt, sealed) = try IdentityExportCrypto.encrypt(privateKey.bytes, passphrase: passphrase)
 
         let export = IdentityEncryptedExport(
             version: IdentityEncryptedExport.currentVersion,

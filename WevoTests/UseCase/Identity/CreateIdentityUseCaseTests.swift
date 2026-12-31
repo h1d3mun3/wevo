@@ -23,8 +23,8 @@ struct CreateIdentityUseCaseTests {
         #expect(mockRepository.createIdentityCalled == true)
         #expect(mockRepository.createIdentityCallCount == 1)
         #expect(mockRepository.createdNickname == "Test Identity")
-        #expect(mockRepository.createdPrivateKey != nil)
-        #expect(mockRepository.createdPrivateKey?.count ?? 0 > 0)
+        #expect(mockRepository.createdPrivateKey?.suiteID == .p256V1)
+        #expect(mockRepository.createdPrivateKey?.bytes.count == 32)
     }
 
     @Test func testTrimsWhitespaceFromNickname() throws {

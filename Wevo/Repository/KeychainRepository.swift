@@ -12,7 +12,7 @@ import Security
 private struct IdentityKeyChainItem {
     let id: UUID
     let nickname: String
-    let privateKey: Data
+    let privateKey: PrivateKeyMaterial
     let publicKey: String // JWK string
 }
 
@@ -33,10 +33,10 @@ enum KeychainError: Error, Equatable {
 }
 
 protocol KeychainRepository {
-    func createIdentity(id: UUID, nickname: String, privateKey: Data) throws
+    func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
     func getAllIdentities() throws -> [Identity]
     func getIdentity(id: UUID) throws -> Identity
-    func getPrivateKey(id: UUID) throws -> Data
+    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial
     func updateNickname(id: UUID, newNickname: String) throws
     func deleteIdentityKey(id: UUID) throws
     func deleteAllIdentityKeys() throws
@@ -47,6 +47,8 @@ protocol KeychainRepository {
 
 final class KeychainRepositoryImpl: KeychainRepository {
     private let serviceMetadata = "com.wevo.identitykeys.metadata"
+    /// Holds P-256 keys only, without a tag: older versions of the app read every item here as one
+    /// (Decision 0008).
     private let servicePrivateKey = "com.wevo.identitykeys.privatekey"
     
     init() {}
@@ -54,8 +56,8 @@ final class KeychainRepositoryImpl: KeychainRepository {
     // MARK: - Save
     
     /// Create and save a new Identity
-    func createIdentity(id: UUID, nickname: String, privateKey: Data) throws {
-        let publicKey = try PrivateKeyMaterial(suiteID: .p256V1, bytes: privateKey).publicKey
+    func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
+        let publicKey = try privateKey.publicKey
 
         let item = IdentityKeyChainItem(
             id: id,
@@ -105,7 +107,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
     /// Save the private key
     private func savePrivateKey(_ item: IdentityKeyChainItem) throws {
         let encoder = JSONEncoder()
-        let privateKeyData = try encoder.encode(PrivateKeyData(privateKey: item.privateKey))
+        let privateKeyData = try encoder.encode(PrivateKeyData(privateKey: item.privateKey.bytes))
         
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -203,7 +205,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
     }
 
     /// Retrieve the private key
-    func getPrivateKey(id: UUID) throws -> Data {
+    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: servicePrivateKey,
@@ -232,7 +234,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
         
         let decoder = JSONDecoder()
         let privateKeyData = try decoder.decode(PrivateKeyData.self, from: data)
-        return privateKeyData.privateKey
+        return PrivateKeyMaterial(suiteID: .p256V1, bytes: privateKeyData.privateKey)
     }
     
     /// Retrieve the IdentityKey for a specific ID
@@ -358,7 +360,7 @@ extension KeychainRepositoryImpl {
     /// - Returns: Base64-encoded signature string
     func signMessage(_ message: String, withIdentityId identityId: UUID) throws -> String {
         // Retrieve the private key
-        let privateKey = PrivateKeyMaterial(suiteID: .p256V1, bytes: try getPrivateKey(id: identityId))
+        let privateKey = try getPrivateKey(id: identityId)
 
         // Convert message to Data
         guard let messageData = message.data(using: .utf8) else {
@@ -405,17 +407,17 @@ extension KeychainRepositoryImpl {
         let storedData = try readRawKeychainData(service: servicePrivateKey, account: id.uuidString)
 
         // Convert to raw representation (32 bytes) regardless of X963 or raw format
-        let rawPrivateKey = try resolveToRawPrivateKey(storedData)
+        let privateKey = PrivateKeyMaterial(suiteID: .p256V1, bytes: try resolveToRawPrivateKey(storedData))
 
         // Re-derive JWK public key from raw representation
-        let newPublicKey = try PrivateKeyMaterial(suiteID: .p256V1, bytes: rawPrivateKey).publicKey
+        let newPublicKey = try privateKey.publicKey
 
         try deleteIdentityKey(id: id)
         try saveIdentityKey(
             .init(
                 id: oldMetadata.id,
                 nickname: oldMetadata.nickname,
-                privateKey: rawPrivateKey,
+                privateKey: privateKey,
                 publicKey: newPublicKey
             )
         )

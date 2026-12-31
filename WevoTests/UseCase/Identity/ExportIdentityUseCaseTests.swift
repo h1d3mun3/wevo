@@ -21,7 +21,7 @@ struct ExportIdentityUseCaseTests {
     @Test("Exports an encrypted envelope that does NOT contain the plaintext private key")
     func executeProducesEncryptedFile() throws {
         let privateKeyData = P256.Signing.PrivateKey().rawRepresentation
-        mockKeychainRepository.getPrivateKeyResult = privateKeyData
+        mockKeychainRepository.getPrivateKeyResult = PrivateKeyMaterial(suiteID: .p256V1, bytes: privateKeyData)
 
         let useCase = ExportIdentityUseCaseImpl(keychainRepository: mockKeychainRepository)
         let url = try useCase.execute(identity: identity, passphrase: "correct-horse-battery")
@@ -46,7 +46,7 @@ struct ExportIdentityUseCaseTests {
     @Test("Round-trips: export then decrypt recovers the same private key")
     func exportRoundTrips() throws {
         let privateKeyData = P256.Signing.PrivateKey().rawRepresentation
-        mockKeychainRepository.getPrivateKeyResult = privateKeyData
+        mockKeychainRepository.getPrivateKeyResult = PrivateKeyMaterial(suiteID: .p256V1, bytes: privateKeyData)
 
         let url = try ExportIdentityUseCaseImpl(keychainRepository: mockKeychainRepository)
             .execute(identity: identity, passphrase: "s3cr3t-passphrase")
@@ -64,7 +64,7 @@ struct ExportIdentityUseCaseTests {
 
     @Test("Rejects a passphrase shorter than the minimum length")
     func executeRejectsShortPassphrase() {
-        mockKeychainRepository.getPrivateKeyResult = P256.Signing.PrivateKey().rawRepresentation
+        mockKeychainRepository.getPrivateKeyResult = .make(.p256V1)
         let useCase = ExportIdentityUseCaseImpl(keychainRepository: mockKeychainRepository)
 
         // 11 chars — one below the 12-char minimum.

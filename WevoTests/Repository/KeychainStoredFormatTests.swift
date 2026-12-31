@@ -62,11 +62,13 @@ extension KeychainRepositoryTests {
     }
 
     private func create(_ repo: KeychainRepositoryImpl, id: UUID, privateKey: Data) throws {
-        try repo.createIdentity(id: id, nickname: "Alice", privateKey: privateKey)
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: PrivateKeyMaterial(suiteID: .p256V1, bytes: privateKey))
     }
 
     private func privateKey(_ repo: KeychainRepositoryImpl, id: UUID) throws -> Data {
-        try repo.getPrivateKey(id: id)
+        let key = try repo.getPrivateKey(id: id)
+        #expect(key.suiteID == .p256V1)
+        return key.bytes
     }
 
     @Test func testCreateStoresTheReleasedFormat() throws {
