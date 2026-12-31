@@ -419,14 +419,16 @@ final class KeychainRepositoryImpl: KeychainRepository {
     
     /// Delete the IdentityKey for a specific ID (both metadata and private key)
     func deleteIdentityKey(id: UUID) throws {
-        try deleteItems(
-            in: [serviceMetadata, servicePrivateKey, taggedMetadata.service, taggedPrivateKeys.service], id: id
-        )
+        try deleteItems(in: allServices, id: id)
     }
 
     /// Delete all IdentityKeys (both metadata and private keys)
     func deleteAllIdentityKeys() throws {
-        try deleteItems(in: [serviceMetadata, servicePrivateKey], id: nil)
+        try deleteItems(in: allServices, id: nil)
+    }
+
+    private var allServices: [String] {
+        [serviceMetadata, servicePrivateKey, taggedMetadata.service, taggedPrivateKeys.service]
     }
 
     /// Deletes from every service, even after a failure, then throws the first failure. Items that

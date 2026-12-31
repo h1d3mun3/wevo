@@ -164,6 +164,19 @@ struct KeychainTaggedTests {
         #expect(throws: KeychainError.itemNotFound) { try KeychainItems(service: services.taggedPrivateKey).data(id: id) }
     }
 
+    @Test func testDeleteAllRemovesEveryKind() throws {
+        let services = makeServices()
+        let repo = KeychainRepositoryImpl(services: services)
+        try repo.createIdentity(id: UUID(), nickname: "Bob", privateKey: .make(.p256V1))
+        try createUnknown(repo)
+
+        try repo.deleteAllIdentityKeys()
+
+        for service in [services.metadata, services.privateKey, services.taggedMetadata, services.taggedPrivateKey] {
+            #expect(try KeychainItems(service: service).all().isEmpty, "\(service)")
+        }
+    }
+
     @Test func testDeleteRemovesTheKeyAndTheMetadata() throws {
         let services = makeServices()
         let repo = KeychainRepositoryImpl(services: services)
