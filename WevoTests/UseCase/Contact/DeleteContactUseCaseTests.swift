@@ -10,19 +10,19 @@ import Foundation
 @testable import Wevo
 
 struct DeleteContactUseCaseTests {
+    private let contact = Contact(id: UUID(), nickname: "Alice", publicKey: "key", createdAt: .now)
 
     @Test func testCallsDeleteWithCorrectID() throws {
         // Arrange
         let mockRepository = MockContactRepository()
         let useCase = DeleteContactUseCaseImpl(contactRepository: mockRepository)
-        let testID = UUID()
 
         // Act
-        try useCase.execute(id: testID)
+        try useCase.execute(contact)
 
         // Assert
         #expect(mockRepository.deleteCalled == true)
-        #expect(mockRepository.deletedID == testID)
+        #expect(mockRepository.deletedID == contact.id)
     }
 
     @Test func testThrowsWhenRepositoryThrows() throws {
@@ -33,7 +33,7 @@ struct DeleteContactUseCaseTests {
 
         // Act & Assert
         #expect(throws: NSError.self) {
-            try useCase.execute(id: UUID())
+            try useCase.execute(contact)
         }
     }
 }

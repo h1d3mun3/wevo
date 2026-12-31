@@ -20,7 +20,8 @@ struct ProposeRowViewModelTests {
         creatorHonorSignature: String? = nil,
         counterpartyHonorSignature: String? = nil,
         creatorPartSignature: String? = nil,
-        counterpartyPartSignature: String? = nil
+        counterpartyPartSignature: String? = nil,
+        isReadOnly: Bool = false
     ) -> Propose {
         Propose(
             id: id,
@@ -35,7 +36,8 @@ struct ProposeRowViewModelTests {
             creatorHonorSignature: creatorHonorSignature,
             creatorPartSignature: creatorPartSignature,
             createdAt: .now,
-            updatedAt: .now
+            updatedAt: .now,
+            isReadOnly: isReadOnly
         )
     }
 
@@ -97,6 +99,42 @@ struct ProposeRowViewModelTests {
         #expect(vm.dissolveState == .idle)
         #expect(vm.pendingLocalResend == false)
         #expect(vm.isResendingLocalSignature == false)
+    }
+
+    // MARK: - Read-only
+
+    @Test(arguments: [false, true])
+    func testReadOnlyProposeOffersNoAction(isReadOnly: Bool) {
+        let me = Identity(id: UUID(), nickname: "Me", publicKey: testKey("counterpartyPubKey"))
+        let proposed = makeViewModel(propose: makePropose(isReadOnly: isReadOnly))
+        let signed = makeViewModel(propose: makePropose(counterpartySignSignature: "sig", isReadOnly: isReadOnly))
+        proposed.defaultIdentity = me
+        signed.defaultIdentity = me
+
+        #expect(proposed.shouldShowSignButton == !isReadOnly)
+        #expect(proposed.shouldShowDissolveButton == !isReadOnly)
+        #expect(signed.shouldShowHonorPartButtons == !isReadOnly)
+    }
+
+    /// The buttons are disabled without one, instead of failing.
+    @Test(arguments: [false, true])
+    func testReadOnlyDefaultIdentityCannotSign(isReadOnly: Bool) {
+        let vm = makeViewModel()
+        vm.defaultIdentity = Identity(
+            id: UUID(), nickname: "Me", publicKey: testKey("counterpartyPubKey"), isReadOnly: isReadOnly
+        )
+
+        #expect((vm.signingIdentity == nil) == isReadOnly)
+        #expect(vm.shouldShowSignButton == !isReadOnly)
+    }
+
+    @Test func testReadOnlyProposeIsNotCheckedOnTheServer() async {
+        let vm = makeViewModel(propose: makePropose(isReadOnly: true))
+
+        await vm.checkServerStatus()
+
+        #expect(vm.serverStatus == .unknown)
+        #expect(!vm.isCheckingServer)
     }
 
     // MARK: - otherParticipantNames

@@ -21,6 +21,7 @@ title.
 | [0006](0006-default-actor-isolation-app-target-only.md) | `MainActor` Default Isolation Is Set on the App Target Only, Not on Test Targets | Superseded by 0007 |
 | [0007](0007-mainactor-default-isolation-now-covers-wevotests.md) | `MainActor` Default Isolation Now Covers `WevoTests` Too | Accepted |
 | [0008](0008-signature-suites-and-post-quantum-migration.md) | Signature Suites and Post-Quantum Migration | Accepted |
+| [0009](0009-storage-for-new-suite-data.md) | New-Suite Data Is Stored Beside P-256 Data in the Same Store | Accepted |
 
 ## Adding a new decision
 

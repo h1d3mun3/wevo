@@ -10,6 +10,7 @@ import SwiftData
 
 enum ProposeRepositoryError: Error {
     case proposeNotFound(UUID)
+    case alreadyExists(UUID)
     case conversionError(Error)
     case saveError(Error)
     case deleteError(Error)
@@ -24,11 +25,12 @@ protocol ProposeRepository {
     func fetchAllOrphaned(validSpaceIDs: Set<UUID>) throws -> [Propose]
     func fetch(by id: UUID) throws -> Propose
     func update(_ propose: Propose) throws
-    func delete(by id: UUID) throws
+    func delete(_ propose: Propose) throws
     func deleteAll(for spaceID: UUID) throws
 }
 
-/// Repository providing CRUD operations for Propose using SwiftData
+/// P-256 proposes only, in the model that every release reads. The app uses it through
+/// `RoutingProposeRepository`.
 final class ProposeRepositoryImpl: ProposeRepository {
     private let modelContext: ModelContext
     
@@ -154,7 +156,8 @@ final class ProposeRepositoryImpl: ProposeRepository {
     // MARK: - Delete
     
     /// Delete a Propose by a specific ID
-    func delete(by id: UUID) throws {
+    func delete(_ propose: Propose) throws {
+        let id = propose.id
         let predicate = #Predicate<ProposeSwiftData> { model in
             model.id == id
         }

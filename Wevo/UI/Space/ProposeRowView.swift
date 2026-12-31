@@ -62,10 +62,17 @@ private struct ProposeRowContent: View {
                         .foregroundStyle(.secondary)
                 }
 
-                statusBadge
+                if viewModel.propose.isReadOnly {
+                    CannotVerifyLabel()
+                        .font(.caption2)
+                } else {
+                    statusBadge
+                }
             }
 
-            actionBar
+            if !viewModel.propose.isReadOnly {
+                actionBar
+            }
             statusMessages
 
             if let shareError = viewModel.shareError {
@@ -122,12 +129,12 @@ private struct ProposeRowContent: View {
             }
 
             // Dissolve button (only available in proposed state)
-            if viewModel.propose.localStatus == .proposed {
+            if viewModel.shouldShowDissolveButton {
                 dissolveButton
             }
 
             // Honor / Part buttons (when in signed state)
-            if viewModel.propose.localStatus == .signed {
+            if viewModel.shouldShowHonorPartButtons {
                 honorPartButtons
             }
         }
@@ -236,7 +243,7 @@ private struct ProposeRowContent: View {
         HStack {
             Spacer()
             Button {
-                guard let identity = viewModel.defaultIdentity else { return }
+                guard let identity = viewModel.signingIdentity else { return }
                 Task { await viewModel.signPropose(with: identity) }
             } label: {
                 if viewModel.signState == .running {
@@ -262,7 +269,7 @@ private struct ProposeRowContent: View {
         HStack {
             Spacer()
             Button {
-                guard let identity = viewModel.defaultIdentity else { return }
+                guard let identity = viewModel.signingIdentity else { return }
                 Task { await viewModel.dissolvePropose(with: identity) }
             } label: {
                 if viewModel.dissolveState == .running {
@@ -276,7 +283,7 @@ private struct ProposeRowContent: View {
             .buttonStyle(.bordered)
             .controlSize(.small)
             .tint(.red)
-            .disabled(viewModel.dissolveState == .running || viewModel.defaultIdentity == nil)
+            .disabled(viewModel.dissolveState == .running || viewModel.signingIdentity == nil)
         }
     }
 
@@ -286,7 +293,7 @@ private struct ProposeRowContent: View {
             Spacer()
 
             Button {
-                guard let identity = viewModel.defaultIdentity else { return }
+                guard let identity = viewModel.signingIdentity else { return }
                 Task {
                     await viewModel.honorPropose(with: identity)
                     onSigned()
@@ -305,7 +312,7 @@ private struct ProposeRowContent: View {
             .tint(viewModel.myHonorSigned || viewModel.hasLocallyHonored ? .green : .primary)
             .disabled(
                 viewModel.honorState == .running
-                || viewModel.defaultIdentity == nil
+                || viewModel.signingIdentity == nil
                 || viewModel.myHonorSigned
                 || viewModel.myPartSigned
                 || viewModel.hasLocallyHonored
@@ -313,7 +320,7 @@ private struct ProposeRowContent: View {
             )
 
             Button {
-                guard let identity = viewModel.defaultIdentity else { return }
+                guard let identity = viewModel.signingIdentity else { return }
                 Task {
                     await viewModel.partPropose(with: identity)
                     onSigned()
@@ -332,7 +339,7 @@ private struct ProposeRowContent: View {
             .tint(viewModel.myPartSigned || viewModel.hasLocallyParted ? .orange : .primary)
             .disabled(
                 viewModel.partState == .running
-                || viewModel.defaultIdentity == nil
+                || viewModel.signingIdentity == nil
                 || viewModel.myPartSigned
                 || viewModel.hasLocallyParted
                 || viewModel.hasLocallyHonored

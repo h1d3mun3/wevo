@@ -76,6 +76,27 @@ struct Propose: Codable, Identifiable {
     ///     and embed the signer's public key in the signed message
     let signatureVersion: Int
 
+    /// Whether this version cannot verify the propose, so that it can only be shown and deleted
+    /// (Decision 0009). About this device only, so it is not part of an exported file.
+    private(set) var isReadOnly = false
+
+    /// Whether it is stored with those of suites other than P-256 (Decision 0009). An ID alone does
+    /// not tell the two apart when two devices used the same one. Not part of a file either.
+    private(set) var isTagged = false
+
+    private enum CodingKeys: String, CodingKey {
+        case id, spaceID, message, payloadHash, createdAt, updatedAt
+        case creatorPublicKey, creatorSignature, counterpartyPublicKey
+        case counterpartySignSignature, counterpartySignTimestamp
+        case counterpartyHonorSignature, counterpartyHonorTimestamp
+        case counterpartyPartSignature, counterpartyPartTimestamp
+        case creatorHonorSignature, creatorHonorTimestamp
+        case creatorPartSignature, creatorPartTimestamp
+        case creatorDissolveSignature, creatorDissolveTimestamp
+        case counterpartyDissolveSignature, counterpartyDissolveTimestamp
+        case signatureVersion
+    }
+
     // MARK: - Participants
 
     /// All public keys recorded in this Propose
@@ -139,10 +160,13 @@ struct Propose: Codable, Identifiable {
         return .proposed
     }
 
+    /// `payloadHash` is computed from the message unless it is given. Give it only for a record whose
+    /// stored hash must be kept as it is.
     init(
         id: UUID,
         spaceID: UUID,
         message: String,
+        payloadHash: String? = nil,
         creatorPublicKey: String,
         creatorSignature: String,
         counterpartyPublicKey: String,
@@ -162,13 +186,14 @@ struct Propose: Codable, Identifiable {
         counterpartyDissolveTimestamp: String? = nil,
         signatureVersion: Int = 1,
         createdAt: Date,
-        updatedAt: Date
+        updatedAt: Date,
+        isReadOnly: Bool = false,
+        isTagged: Bool = false
     ) {
         self.id = id
         self.spaceID = spaceID
         self.message = message
-        // Automatically compute SHA256 hash and store in payloadHash
-        self.payloadHash = message.sha256HashedString
+        self.payloadHash = payloadHash ?? message.sha256HashedString
         self.creatorPublicKey = creatorPublicKey
         self.creatorSignature = creatorSignature
         self.counterpartyPublicKey = counterpartyPublicKey
@@ -189,5 +214,7 @@ struct Propose: Codable, Identifiable {
         self.signatureVersion = signatureVersion
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+        self.isReadOnly = isReadOnly
+        self.isTagged = isTagged
     }
 }

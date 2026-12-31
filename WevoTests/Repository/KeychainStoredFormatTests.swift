@@ -15,7 +15,7 @@ import Testing
 /// What is in the Keychain, byte for byte. Devices with other app versions read the same items
 /// through iCloud Keychain, so neither the bytes nor the attributes may change.
 ///
-/// An extension, because the suite is serialized and one of its tests deletes every identity.
+/// Unlike the rest of the suite, these use the real service names.
 extension KeychainRepositoryTests {
     private static let metadataService = "com.wevo.identitykeys.metadata"
     private static let privateKeyService = "com.wevo.identitykeys.privatekey"
@@ -74,7 +74,7 @@ extension KeychainRepositoryTests {
     @Test func testCreateStoresTheReleasedFormat() throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
 
         try create(repo, id: id, privateKey: P256KeyVector.privateKey)
 
@@ -96,7 +96,7 @@ extension KeychainRepositoryTests {
     @Test func testExistingKeyIsUsedWithoutBeingRewritten() throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
         // An untagged key shows that the public key is not derived and written again.
         let publicKey = P256KeyVector.otherVerifiableSpellings[0]
         try storeIdentity(id: id, publicKey: publicKey, privateKeyItem: Self.wrapped(P256KeyVector.privateKey))
@@ -128,7 +128,7 @@ extension KeychainRepositoryTests {
     func testMigrateKeyReadsEveryLegacyFormat(privateKeyItem: Data) throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
         try storeIdentity(id: id, publicKey: P256KeyVector.x963Base64, privateKeyItem: privateKeyItem)
         #expect(try repo.getIdentity(id: id).publicKey == P256KeyVector.x963Base64)
 
@@ -142,7 +142,7 @@ extension KeychainRepositoryTests {
     @Test func testMigrateKeyLeavesUnreadableKeyInPlace() throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
         let unreadable = Self.wrapped(Data(repeating: 1, count: 16))
         try storeIdentity(id: id, publicKey: P256KeyVector.x963Base64, privateKeyItem: unreadable)
 
@@ -157,7 +157,7 @@ extension KeychainRepositoryTests {
     @Test func testX963KeyIsReadAsStoredAndCannotSign() throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: false) }
         try storeIdentity(
             id: id, publicKey: P256KeyVector.x963Base64, privateKeyItem: Self.wrapped(P256KeyVector.x963PrivateKey)
         )
@@ -168,16 +168,25 @@ extension KeychainRepositoryTests {
 
     /// Runs for no suite until a second one is added.
     @Test(arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
-    func testCreateStoresNothingForAnotherSuite(suiteID: SignatureSuiteID) {
+    func testAnotherSuiteIsStoredAndUsedAsTagged(suiteID: SignatureSuiteID) throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        defer { try? repo.deleteIdentityKey(id: id) }
+        let key = PrivateKeyMaterial.make(suiteID)
+        defer { try? repo.deleteIdentityKey(id: id, isTagged: true) }
 
-        #expect(throws: PrivateKeyMaterial.UntaggedStorageError.notP256) {
-            try repo.createIdentity(id: id, nickname: "Alice", privateKey: .make(suiteID))
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
+
+        #expect(try repo.getPrivateKey(id: id) == key)
+        try repo.updateNickname(id: id, newNickname: "Bob")
+        let identity = try repo.getIdentity(id: id)
+        #expect(identity.nickname == "Bob")
+        #expect(try identity.publicKey == key.publicKey)
+        #expect(!identity.isReadOnly)
+        let signature = try repo.signMessage("message", withIdentityId: id)
+        #expect(try repo.verifySignature(signature, for: "message", withIdentityId: id))
+        for service in [Self.metadataService, Self.privateKeyService] {
+            #expect(throws: KeychainError.itemNotFound) { try KeychainItems(service: service).data(id: id) }
         }
-        #expect(throws: KeychainError.itemNotFound) { try repo.getIdentity(id: id) }
-        #expect(throws: KeychainError.itemNotFound) { try repo.getPrivateKey(id: id) }
     }
 
     @Test func testCreateRejectsInvalidPrivateKeyWithoutStoring() {

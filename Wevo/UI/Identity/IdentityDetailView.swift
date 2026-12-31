@@ -39,6 +39,10 @@ private struct IdentityDetailContent: View {
 
     var body: some View {
         List {
+            if viewModel.identity.isReadOnly {
+                CannotVerifySection()
+            }
+
             Section("Information") {
                 LabeledContent("Nickname", value: viewModel.identity.nickname)
                 LabeledContent("ID", value: viewModel.identity.id.uuidString)
@@ -65,45 +69,47 @@ private struct IdentityDetailContent: View {
                 }
             }
 
-            Section {
-                Button(action: { viewModel.showingEditSheet = true }) {
-                    Label("Edit Nickname", systemImage: "pencil")
-                }
-            }
-
-            Section("Share") {
-                Button {
-                    passphrase = ""
-                    confirmPassphrase = ""
-                    showingPassphrasePrompt = true
-                } label: {
-                    Label("Export Identity (Encrypted)", systemImage: "square.and.arrow.up")
-                }
-                .disabled(viewModel.isAuthenticating)
-                .alert("Export Error", isPresented: .constant(viewModel.exportError != nil)) {
-                    Button("OK", role: .cancel) { viewModel.exportError = nil }
-                } message: {
-                    Text(viewModel.exportError ?? "")
-                }
-                if let shareURL = viewModel.shareURL {
-                    ShareLink(item: shareURL) {
-                        Label("Open Share Sheet", systemImage: "square.and.arrow.up.on.square")
+            if !viewModel.identity.isReadOnly {
+                Section {
+                    Button(action: { viewModel.showingEditSheet = true }) {
+                        Label("Edit Nickname", systemImage: "pencil")
                     }
                 }
 
-                Button {
-                    viewModel.prepareContactExport()
-                } label: {
-                    Label("Share Public Key as Contact", systemImage: "person.badge.plus")
-                }
-                .alert("Export Error", isPresented: .constant(viewModel.contactExportError != nil)) {
-                    Button("OK", role: .cancel) { viewModel.contactExportError = nil }
-                } message: {
-                    Text(viewModel.contactExportError ?? "")
-                }
-                if let contactShareURL = viewModel.contactShareURL {
-                    ShareLink(item: contactShareURL) {
-                        Label("Open Share Sheet", systemImage: "square.and.arrow.up.on.square")
+                Section("Share") {
+                    Button {
+                        passphrase = ""
+                        confirmPassphrase = ""
+                        showingPassphrasePrompt = true
+                    } label: {
+                        Label("Export Identity (Encrypted)", systemImage: "square.and.arrow.up")
+                    }
+                    .disabled(viewModel.isAuthenticating)
+                    .alert("Export Error", isPresented: .constant(viewModel.exportError != nil)) {
+                        Button("OK", role: .cancel) { viewModel.exportError = nil }
+                    } message: {
+                        Text(viewModel.exportError ?? "")
+                    }
+                    if let shareURL = viewModel.shareURL {
+                        ShareLink(item: shareURL) {
+                            Label("Open Share Sheet", systemImage: "square.and.arrow.up.on.square")
+                        }
+                    }
+
+                    Button {
+                        viewModel.prepareContactExport()
+                    } label: {
+                        Label("Share Public Key as Contact", systemImage: "person.badge.plus")
+                    }
+                    .alert("Export Error", isPresented: .constant(viewModel.contactExportError != nil)) {
+                        Button("OK", role: .cancel) { viewModel.contactExportError = nil }
+                    } message: {
+                        Text(viewModel.contactExportError ?? "")
+                    }
+                    if let contactShareURL = viewModel.contactShareURL {
+                        ShareLink(item: contactShareURL) {
+                            Label("Open Share Sheet", systemImage: "square.and.arrow.up.on.square")
+                        }
                     }
                 }
             }

@@ -21,7 +21,17 @@ final class EditSpaceViewModel {
     var canSave: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
         !isSaving &&
-        (name != space.name || url != (space.url ?? "") || selectedIdentity?.id != space.defaultIdentityID)
+        (name != space.name || url != (space.url ?? "") || defaultIdentityID != space.defaultIdentityID)
+    }
+
+    /// A default that cannot be found, perhaps because its Keychain item has not synced yet, is kept
+    /// until another one is chosen. There is no way to choose none.
+    private var defaultIdentityID: UUID? {
+        selectedIdentity?.id ?? space.defaultIdentityID
+    }
+
+    var isDefaultIdentityMissing: Bool {
+        selectedIdentity == nil && space.defaultIdentityID != nil
     }
 
     let space: Space
@@ -40,7 +50,8 @@ final class EditSpaceViewModel {
         let useCase = GetAllIdentitiesUseCaseImpl(keychainRepository: deps.keychainRepository)
         do {
             let all = try useCase.execute()
-            identities = all
+            identities = all.filter { !$0.isReadOnly }
+            // From all of them: a read-only default is not offered, but it is still the default.
             selectedIdentity = all.first { $0.id == space.defaultIdentityID }
         } catch {
             Logger.identity.error("Error loading identities: \(error, privacy: .public)")
@@ -59,7 +70,7 @@ final class EditSpaceViewModel {
                 id: space.id,
                 name: name,
                 primaryURL: url,
-                defaultIdentityID: selectedIdentity?.id
+                defaultIdentityID: defaultIdentityID
             )
             isSaving = false
             onUpdate()

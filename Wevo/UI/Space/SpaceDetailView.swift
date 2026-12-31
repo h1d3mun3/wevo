@@ -73,7 +73,7 @@ private struct SpaceDetailContent: View {
                     Spacer()
                 } else {
                     List {
-                        ForEach(displayProposes) { propose in
+                        ForEach(displayProposes, id: \.rowID) { propose in
                             ProposeRowView(
                                 propose: propose,
                                 space: viewModel.currentSpace,

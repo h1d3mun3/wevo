@@ -110,9 +110,9 @@ class MockProposeRepository: ProposeRepository {
         }
     }
 
-    func delete(by id: UUID) throws {
+    func delete(_ propose: Propose) throws {
         deleteCalled = true
-        deletedID = id
+        deletedID = propose.id
 
         if let error = deleteError {
             throw error

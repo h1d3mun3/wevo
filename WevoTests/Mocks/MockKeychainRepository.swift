@@ -40,6 +40,7 @@ class MockKeychainRepository: KeychainRepository {
     var deleteIdentityKeyCalled = false
     var deleteIdentityKeyError: Error?
     var deletedIdentityID: UUID?
+    var deletedIdentityIsTagged: Bool?
 
     // MARK: - deleteAllIdentityKeys
     var deleteAllIdentityKeysCalled = false
@@ -95,6 +96,11 @@ class MockKeychainRepository: KeychainRepository {
         return result
     }
 
+    /// Answers from `getAllIdentitiesResult`.
+    func getIdentities(id: UUID) throws -> [Identity] {
+        getAllIdentitiesResult.filter { $0.id == id }
+    }
+
     func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
         if let error = getPrivateKeyError {
             throw error
@@ -115,9 +121,10 @@ class MockKeychainRepository: KeychainRepository {
         }
     }
 
-    func deleteIdentityKey(id: UUID) throws {
+    func deleteIdentityKey(id: UUID, isTagged: Bool) throws {
         deleteIdentityKeyCalled = true
         deletedIdentityID = id
+        deletedIdentityIsTagged = isTagged
 
         if let error = deleteIdentityKeyError {
             throw error

@@ -8,7 +8,7 @@
 import Foundation
 
 protocol DeleteIdentityUseCase {
-    func execute(id: UUID) throws
+    func execute(_ identity: Identity) throws
 }
 
 struct DeleteIdentityUseCaseImpl {
@@ -20,7 +20,7 @@ struct DeleteIdentityUseCaseImpl {
 }
 
 extension DeleteIdentityUseCaseImpl: DeleteIdentityUseCase {
-    func execute(id: UUID) throws {
-        try keychainRepository.deleteIdentityKey(id: id)
+    func execute(_ identity: Identity) throws {
+        try keychainRepository.deleteIdentityKey(id: identity.id, isTagged: identity.isTagged)
     }
 }

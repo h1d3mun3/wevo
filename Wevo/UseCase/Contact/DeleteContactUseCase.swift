@@ -8,7 +8,7 @@
 import Foundation
 
 protocol DeleteContactUseCase {
-    func execute(id: UUID) throws
+    func execute(_ contact: Contact) throws
 }
 
 struct DeleteContactUseCaseImpl {
@@ -20,7 +20,7 @@ struct DeleteContactUseCaseImpl {
 }
 
 extension DeleteContactUseCaseImpl: DeleteContactUseCase {
-    func execute(id: UUID) throws {
-        try contactRepository.delete(by: id)
+    func execute(_ contact: Contact) throws {
+        try contactRepository.delete(contact)
     }
 }

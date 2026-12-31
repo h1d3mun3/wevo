@@ -49,7 +49,8 @@ nonisolated enum SignedMessageLayout {
 extension Propose {
     var signedMessageLayout: SignedMessageLayout {
         get throws {
-            try SignedMessageLayout(signatureVersion: signatureVersion, participantPublicKeys: allParticipantPublicKeys)
+            guard !isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
+            return try SignedMessageLayout(signatureVersion: signatureVersion, participantPublicKeys: allParticipantPublicKeys)
         }
     }
 

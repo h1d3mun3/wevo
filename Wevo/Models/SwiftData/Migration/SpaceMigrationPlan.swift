@@ -10,8 +10,8 @@ import SwiftData
 import Synchronization
 
 enum SpaceMigrationPlan: SchemaMigrationPlan {
-    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self] }
-    static var stages: [MigrationStage] { [migrateV1toV2, migrateV2toV3] }
+    static var schemas: [any VersionedSchema.Type] { [SchemaV1.self, SchemaV2.self, SchemaV3.self, SchemaV4.self] }
+    static var stages: [MigrationStage] { [migrateV1toV2, migrateV2toV3, migrateV3toV4] }
 
     /// V1 → V2: lightweight — nodeURLs is added with default [].
     private static let migrateV1toV2 = MigrationStage.lightweight(
@@ -49,5 +49,11 @@ enum SpaceMigrationPlan: SchemaMigrationPlan {
             try context.save()
             migrationMapping.withLock { $0 = [:] }
         }
+    )
+
+    /// V3 → V4: lightweight — only adds the tables of the two tagged models.
+    private static let migrateV3toV4 = MigrationStage.lightweight(
+        fromVersion: SchemaV3.self,
+        toVersion: SchemaV4.self
     )
 }

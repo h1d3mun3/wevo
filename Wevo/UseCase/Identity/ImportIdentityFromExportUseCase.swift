@@ -11,6 +11,7 @@ enum ImportIdentityFromExportUseCaseError: Error, LocalizedError {
     case invalidPrivateKeyEncoding
     case invalidPrivateKeyFormat
     case identityAlreadyExists
+    case existingIdentityCannotBeReplaced
     case legacyPlaintextUnsupported
     case decryptionFailed
     case publicKeyMismatch
@@ -23,6 +24,8 @@ enum ImportIdentityFromExportUseCaseError: Error, LocalizedError {
             return "Invalid private key format. Not a valid P256 key."
         case .identityAlreadyExists:
             return "An identity with this ID already exists on this device."
+        case .existingIdentityCannotBeReplaced:
+            return "An identity with this ID already exists on this device, and it uses another type of key, so this file cannot replace it. Nothing was changed."
         case .legacyPlaintextUnsupported:
             return "This is an old, unencrypted identity export and can no longer be imported. Please re-export it from an updated version of the app."
         case .decryptionFailed:
@@ -91,14 +94,21 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
         // Only after the import is fully validated: if an identity with this ID already exists,
         // require explicit confirmation before replacing it — importing must never silently
         // overwrite an existing private key, and a malformed/tampered file must never destroy one.
-        let existing = try? keychainRepository.getIdentity(id: exportData.id)
-        if existing != nil, !overwriteConfirmed {
+        // A tagged one is never replaced, usable or not: its ID cannot also hold the P-256 key of
+        // this file, so the import would fail after the delete.
+        // Only this ID is read, so that another identity's broken metadata does not get in the way.
+        // If it cannot be read, `createIdentity` still refuses an ID that is in use.
+        let existing = (try? keychainRepository.getIdentities(id: exportData.id)) ?? []
+        guard !existing.contains(where: \.isTagged) else {
+            throw ImportIdentityFromExportUseCaseError.existingIdentityCannotBeReplaced
+        }
+        if !existing.isEmpty, !overwriteConfirmed {
             throw ImportIdentityFromExportUseCaseError.identityAlreadyExists
         }
 
         // Replace the existing key (confirmed above) then import.
-        if existing != nil {
-            try? keychainRepository.deleteIdentityKey(id: exportData.id)
+        for identity in existing {
+            try? keychainRepository.deleteIdentityKey(id: identity.id, isTagged: identity.isTagged)
         }
         try keychainRepository.createIdentity(
             id: exportData.id,

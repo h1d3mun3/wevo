@@ -8,7 +8,7 @@
 import Foundation
 
 protocol DeleteProposeUseCase {
-    func execute(id: UUID) throws
+    func execute(_ propose: Propose) throws
 }
 
 struct DeleteProposeUseCaseImpl {
@@ -20,7 +20,7 @@ struct DeleteProposeUseCaseImpl {
 }
 
 extension DeleteProposeUseCaseImpl: DeleteProposeUseCase {
-    func execute(id: UUID) throws {
-        try proposeRepository.delete(by: id)
+    func execute(_ propose: Propose) throws {
+        try proposeRepository.delete(propose)
     }
 }

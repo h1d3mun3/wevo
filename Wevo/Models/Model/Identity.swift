@@ -11,6 +11,11 @@ struct Identity: Identifiable {
     let id: UUID
     let nickname: String
     let publicKey: String // JWK format
+    /// Whether this version cannot use the key, so that the identity can only be shown and deleted.
+    var isReadOnly = false
+    /// Whether it is stored with those of suites other than P-256 (Decision 0009). An ID alone does
+    /// not tell the two apart when two devices used the same one.
+    var isTagged = false
 
     var fingerprintDisplay: String {
         PublicKeyMaterial.fingerprintDisplay(for: publicKey)

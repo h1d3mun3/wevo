@@ -23,6 +23,10 @@ struct ContactDetailView: View {
 
     var body: some View {
         List {
+            if currentContact.isReadOnly {
+                CannotVerifySection()
+            }
+
             Section("Information") {
                 LabeledContent("Nickname", value: currentContact.nickname)
                 LabeledContent("Added", value: currentContact.createdAt, format: .dateTime.year().month().day())
@@ -42,11 +46,13 @@ struct ContactDetailView: View {
                 }
             }
 
-            Section {
-                Button {
-                    showingEditSheet = true
-                } label: {
-                    Label("Edit Contact", systemImage: "pencil")
+            if !currentContact.isReadOnly {
+                Section {
+                    Button {
+                        showingEditSheet = true
+                    } label: {
+                        Label("Edit Contact", systemImage: "pencil")
+                    }
                 }
             }
         }

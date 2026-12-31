@@ -114,6 +114,40 @@ struct EditSpaceViewModelTests {
         #expect(vm.selectedIdentity?.id == defaultID)
     }
 
+    @Test(arguments: [nil, KeychainError.unhandledError(status: -1)] as [KeychainError?])
+    func testDefaultIdentityThatCannotBeFoundIsKept(error: KeychainError?) async {
+        let space = makeSpace(defaultIdentityID: UUID())
+        let deps = MockDependencyContainer()
+        (deps.keychainRepository as! MockKeychainRepository).getAllIdentitiesError = error
+        let spaces = deps.spaceRepository as! MockSpaceRepository
+        spaces.fetchByIDResult = space
+
+        let vm = makeViewModel(space: space, deps: deps)
+        vm.loadIdentities()
+        #expect(vm.isDefaultIdentityMissing)
+        #expect(!vm.canSave)
+
+        vm.name = "New name"
+        await vm.saveChanges()
+        #expect(spaces.updatedSpace?.name == "New name")
+        #expect(spaces.updatedSpace?.defaultIdentityID == space.defaultIdentityID)
+    }
+
+    /// It is not offered, but saving something else must not clear it.
+    @Test func testLoadIdentitiesKeepsAReadOnlyDefault() {
+        let readOnly = Identity(id: UUID(), nickname: "Future", publicKey: "future key", isReadOnly: true)
+        let usable = Identity(id: UUID(), nickname: "Me", publicKey: "key")
+        let deps = MockDependencyContainer()
+        (deps.keychainRepository as! MockKeychainRepository).getAllIdentitiesResult = [readOnly, usable]
+
+        let vm = makeViewModel(space: makeSpace(defaultIdentityID: readOnly.id), deps: deps)
+        vm.loadIdentities()
+
+        #expect(vm.identities.map(\.id) == [usable.id])
+        #expect(vm.selectedIdentity?.id == readOnly.id)
+        #expect(!vm.canSave)
+    }
+
     @Test func testLoadIdentitiesSelectsNilWhenNoMatch() {
         let identity = Identity(id: UUID(), nickname: "Other", publicKey: "key")
         let space = makeSpace(defaultIdentityID: UUID())

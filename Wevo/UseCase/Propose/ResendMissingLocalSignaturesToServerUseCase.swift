@@ -33,6 +33,7 @@ struct ResendMissingLocalSignaturesToServerUseCaseImpl {
 
 extension ResendMissingLocalSignaturesToServerUseCaseImpl: ResendMissingLocalSignaturesToServerUseCase {
     func execute(propose: Propose, identityPublicKey: String, serverURLs: [String]) async throws {
+        guard !propose.isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
         guard serverURLs.hasUsableServerURL else {
             throw ResendMissingLocalSignaturesToServerUseCaseError.invalidServerURL
         }

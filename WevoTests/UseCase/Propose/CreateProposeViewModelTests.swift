@@ -96,6 +96,21 @@ struct CreateProposeViewModelTests {
         #expect(vm.selectedIdentity?.id == defaultID)
     }
 
+    @Test(arguments: [false, true])
+    func testLoadIdentitiesLeavesOutReadOnlyOnes(isDefault: Bool) {
+        let readOnly = Identity(id: UUID(), nickname: "Future", publicKey: "future key", isReadOnly: true)
+        let usable = Identity(id: UUID(), nickname: "Me", publicKey: testKey("myKey"))
+        let deps = MockDependencyContainer()
+        (deps.keychainRepository as! MockKeychainRepository).getAllIdentitiesResult = [readOnly, usable]
+
+        let vm = CreateProposeViewModel(space: makeSpace(defaultIdentityID: isDefault ? readOnly.id : nil), onSuccess: {}, deps: deps)
+        vm.loadIdentities()
+
+        #expect(vm.identities.map(\.id) == [usable.id])
+        // Another one is not chosen in place of the default without asking.
+        #expect(vm.selectedIdentity?.id == (isDefault ? nil : usable.id))
+    }
+
     @Test func testLoadIdentitiesFallsBackToFirstWhenNoDefault() {
         let first = Identity(id: UUID(), nickname: "First", publicKey: "firstKey")
         let second = Identity(id: UUID(), nickname: "Second", publicKey: "secondKey")

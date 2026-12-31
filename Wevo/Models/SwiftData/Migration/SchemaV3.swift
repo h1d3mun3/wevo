@@ -6,7 +6,7 @@
 import Foundation
 import SwiftData
 
-/// Target schema: nodeURLs only, urlString removed.
+/// nodeURLs only, urlString removed.
 /// Every App Store release from 1.0.0 to 3.0.0 writes this version, so these models must not change:
 /// add a new schema version instead.
 enum SchemaV3: VersionedSchema {

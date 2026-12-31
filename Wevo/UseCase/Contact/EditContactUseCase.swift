@@ -24,6 +24,7 @@ struct EditContactUseCaseImpl {
 extension EditContactUseCaseImpl: EditContactUseCase {
     func execute(id: UUID, nickname: String, publicKey: String) throws {
         let contact = try getContactUseCase.execute(id: id)
+        guard !contact.isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
 
         // An unchanged key is neither checked nor trimmed: a contact saved before the check existed can
         // still be renamed, and its key goes on matching the stored proposes that name it. The edit view

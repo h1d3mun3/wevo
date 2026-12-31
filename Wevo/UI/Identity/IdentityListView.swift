@@ -14,24 +14,36 @@ struct IdentityListView: View {
     @State private var shouldShowCreateIdentity = false
     @State private var identities: [Identity] = []
     @State private var deleteIdentityError: String?
+    @State private var unverifiedToDelete: [Identity] = []
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(identities) { item in
+                ForEach(identities, id: \.rowID) { item in
                     NavigationLink {
                         IdentityDetailView(identity: item)
                     } label: {
-                        Text(item.nickname)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.nickname)
+                            if item.isReadOnly {
+                                CannotVerifyLabel()
+                                    .font(.caption)
+                            }
+                        }
                     }
                 }
-                .onDelete(perform: deleteIdentities)
+                .onDelete { offsets in
+                    let selected = offsets.map { identities[$0] }
+                    deleteIdentities(selected.filter { !$0.isReadOnly })
+                    unverifiedToDelete = selected.filter(\.isReadOnly)
+                }
 
                 Button(action: { shouldShowCreateIdentity = true }) {
                     Text("Create Identity")
                 }
             }
             .navigationTitle("Identity")
+            .confirmsDeletion(of: $unverifiedToDelete, delete: deleteIdentities)
             .toolbar {
 #if os(iOS)
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -78,13 +90,12 @@ struct IdentityListView: View {
         }
     }
     
-    private func deleteIdentities(offsets: IndexSet) {
+    private func deleteIdentities(_ selected: [Identity]) {
         let deleteIdentityUseCase = DeleteIdentityUseCaseImpl(keychainRepository: deps.keychainRepository)
         Task {
             do {
-                for index in offsets {
-                    let identity = identities[index]
-                    try deleteIdentityUseCase.execute(id: identity.id)
+                for identity in selected {
+                    try deleteIdentityUseCase.execute(identity)
                 }
                 await loadIdentities()
             } catch {

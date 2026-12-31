@@ -5,13 +5,15 @@
 
 import Testing
 import Foundation
+import Security
 @testable import Wevo
 
 @Suite(.serialized)
 struct KeychainRepositoryTests {
 
+    /// Under service names of its own, so that no test here can reach a real identity.
     private func makeRepository() -> KeychainRepositoryImpl {
-        KeychainRepositoryImpl()
+        KeychainRepositoryImpl(services: KeychainServices(prefix: "WevoTests.\(UUID().uuidString)"))
     }
 
     private func makePrivateKey() -> PrivateKeyMaterial {
@@ -21,8 +23,21 @@ struct KeychainRepositoryTests {
     /// Helper to clean up Keychain after tests
     private func cleanUp(repo: KeychainRepositoryImpl, ids: [UUID]) {
         for id in ids {
-            try? repo.deleteIdentityKey(id: id)
+            try? repo.deleteIdentityKey(id: id, isTagged: false)
         }
+    }
+
+    // MARK: - Listing
+
+    @Test func testErrSecParamMeansNoItemsOnlyWhenTheQueryWithoutDataFindsNothing() {
+        func meansNoItems(_ status: OSStatus, _ confirmation: OSStatus) -> Bool {
+            KeychainRepositoryImpl.meansNoItems(status) { confirmation }
+        }
+        #expect(meansNoItems(errSecItemNotFound, errSecSuccess))
+        #expect(meansNoItems(errSecParam, errSecItemNotFound))
+        #expect(!meansNoItems(errSecParam, errSecSuccess))
+        #expect(!meansNoItems(errSecParam, errSecParam))
+        #expect(!meansNoItems(errSecAuthFailed, errSecItemNotFound))
     }
 
     // MARK: - CreateIdentity
@@ -142,7 +157,7 @@ struct KeychainRepositoryTests {
         let key = makePrivateKey()
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
-        try repo.deleteIdentityKey(id: id)
+        try repo.deleteIdentityKey(id: id, isTagged: false)
 
         #expect(throws: KeychainError.self) {
             try repo.getIdentity(id: id)
@@ -155,10 +170,10 @@ struct KeychainRepositoryTests {
         let key = makePrivateKey()
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
-        try repo.deleteIdentityKey(id: id)
+        try repo.deleteIdentityKey(id: id, isTagged: false)
 
-        #expect(throws: KeychainError.self) {
-            try repo.getPrivateKey(id: UUID())
+        #expect(throws: KeychainError.itemNotFound) {
+            try repo.getPrivateKey(id: id)
         }
     }
 

@@ -72,9 +72,9 @@ class MockContactRepository: ContactRepository {
         }
     }
 
-    func delete(by id: UUID) throws {
+    func delete(_ contact: Contact) throws {
         deleteCalled = true
-        deletedID = id
+        deletedID = contact.id
 
         if let error = deleteError {
             throw error
