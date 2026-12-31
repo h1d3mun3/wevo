@@ -11,6 +11,8 @@ struct Identity: Identifiable {
     let id: UUID
     let nickname: String
     let publicKey: String // JWK format
+    /// Whether this version cannot use the key, so that the identity can only be shown and deleted.
+    var isReadOnly = false
 
     var fingerprintDisplay: String {
         PublicKeyMaterial.fingerprintDisplay(for: publicKey)

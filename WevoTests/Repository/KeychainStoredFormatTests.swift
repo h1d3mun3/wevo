@@ -168,16 +168,25 @@ extension KeychainRepositoryTests {
 
     /// Runs for no suite until a second one is added.
     @Test(arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
-    func testCreateStoresNothingForAnotherSuite(suiteID: SignatureSuiteID) {
+    func testAnotherSuiteIsStoredAndUsedAsTagged(suiteID: SignatureSuiteID) throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
+        let key = PrivateKeyMaterial.make(suiteID)
         defer { try? repo.deleteIdentityKey(id: id) }
 
-        #expect(throws: PrivateKeyMaterial.UntaggedStorageError.notP256) {
-            try repo.createIdentity(id: id, nickname: "Alice", privateKey: .make(suiteID))
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
+
+        #expect(try repo.getPrivateKey(id: id) == key)
+        try repo.updateNickname(id: id, newNickname: "Bob")
+        let identity = try repo.getIdentity(id: id)
+        #expect(identity.nickname == "Bob")
+        #expect(try identity.publicKey == key.publicKey)
+        #expect(!identity.isReadOnly)
+        let signature = try repo.signMessage("message", withIdentityId: id)
+        #expect(try repo.verifySignature(signature, for: "message", withIdentityId: id))
+        for service in [Self.metadataService, Self.privateKeyService] {
+            #expect(throws: KeychainError.itemNotFound) { try KeychainItems(service: service).data(id: id) }
         }
-        #expect(throws: KeychainError.itemNotFound) { try repo.getIdentity(id: id) }
-        #expect(throws: KeychainError.itemNotFound) { try repo.getPrivateKey(id: id) }
     }
 
     @Test func testCreateRejectsInvalidPrivateKeyWithoutStoring() {

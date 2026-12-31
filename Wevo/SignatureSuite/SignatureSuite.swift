@@ -37,4 +37,12 @@ nonisolated enum SignatureSuiteID: String, CaseIterable {
         case .p256V1: P256SignatureSuite()
         }
     }
+
+    /// The suite that a tagged record names, or nil if this version cannot use the record: the suite
+    /// is unknown, or one of the keys belongs to another. `p256-v1` is never tagged (Decision 0009).
+    init?(tag: String, publicKeys: [String]) {
+        guard let id = SignatureSuiteID(rawValue: tag), id != .p256V1,
+              publicKeys.allSatisfy({ PublicKeyMaterial($0)?.suiteID == id }) else { return nil }
+        self = id
+    }
 }

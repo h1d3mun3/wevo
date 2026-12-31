@@ -7,6 +7,7 @@
 
 import Foundation
 import Security
+import os
 
 /// Information for the IdentityKey stored in the Keychain
 private struct IdentityKeyChainItem {
@@ -21,6 +22,24 @@ private struct IdentityMetadataKeychainItem: Codable {
     let id: UUID
     let nickname: String
     let publicKey: String // JWK string
+}
+
+/// The metadata of an identity in a suite other than P-256.
+private struct TaggedMetadata: Codable {
+    let id: UUID
+    let nickname: String
+    let publicKey: String
+    let suite: String
+
+    var isUsable: Bool {
+        SignatureSuiteID(tag: suite, publicKeys: [publicKey]) != nil
+    }
+}
+
+/// The private key of an identity in a suite other than P-256.
+private struct TaggedPrivateKey: Codable {
+    let suite: String
+    let privateKey: Data
 }
 
 enum KeychainError: Error, Equatable {
@@ -51,21 +70,30 @@ struct KeychainServices {
     /// Holds P-256 keys only, without a tag: older versions of the app read every item here as one
     /// (Decision 0008).
     let privateKey: String
+    /// The identities of every other suite. Each item names its suite (Decision 0009).
+    let taggedMetadata: String
+    let taggedPrivateKey: String
 
     /// Only tests pass a prefix, which moves every service at once.
     init(prefix: String = "com.wevo.identitykeys") {
         metadata = "\(prefix).metadata"
         privateKey = "\(prefix).privatekey"
+        taggedMetadata = "\(prefix).tagged.metadata"
+        taggedPrivateKey = "\(prefix).tagged.privatekey"
     }
 }
 
 final class KeychainRepositoryImpl: KeychainRepository {
     private let serviceMetadata: String
     private let servicePrivateKey: String
+    private let taggedMetadata: KeychainItems
+    private let taggedPrivateKeys: KeychainItems
 
     init(services: KeychainServices = KeychainServices()) {
         serviceMetadata = services.metadata
         servicePrivateKey = services.privateKey
+        taggedMetadata = KeychainItems(service: services.taggedMetadata)
+        taggedPrivateKeys = KeychainItems(service: services.taggedPrivateKey)
     }
     
     // MARK: - Save
@@ -74,6 +102,15 @@ final class KeychainRepositoryImpl: KeychainRepository {
     func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
         let publicKey = try privateKey.publicKey
 
+        guard privateKey.suiteID == .p256V1 else {
+            try createTaggedIdentity(
+                id: id, nickname: nickname, publicKey: publicKey,
+                suite: privateKey.suiteID.rawValue, privateKey: privateKey.bytes
+            )
+            return
+        }
+        try requireNoItem(in: taggedMetadata, id: id)
+
         let item = IdentityKeyChainItem(
             id: id,
             nickname: nickname,
@@ -81,6 +118,33 @@ final class KeychainRepositoryImpl: KeychainRepository {
             publicKey: publicKey
         )
         try saveIdentityKey(item)
+    }
+
+    /// Create an Identity in a suite other than P-256. Not private, so that tests can store a suite
+    /// that this version does not know.
+    func createTaggedIdentity(id: UUID, nickname: String, publicKey: String, suite: String, privateKey: Data) throws {
+        try requireNoItem(in: KeychainItems(service: serviceMetadata), id: id)
+
+        let encoder = JSONEncoder()
+        let metadata = try encoder.encode(TaggedMetadata(id: id, nickname: nickname, publicKey: publicKey, suite: suite))
+        // The key first, so that an identity never shows up without one.
+        try taggedPrivateKeys.add(try encoder.encode(TaggedPrivateKey(suite: suite, privateKey: privateKey)), id: id)
+        do {
+            try taggedMetadata.add(metadata, id: id)
+        } catch {
+            try? deleteItems(in: [taggedPrivateKeys.service], id: id)
+            throw error
+        }
+    }
+
+    /// One ID must not name both a P-256 identity and another one.
+    private func requireNoItem(in items: KeychainItems, id: UUID) throws {
+        do {
+            _ = try items.data(id: id)
+        } catch KeychainError.itemNotFound {
+            return
+        }
+        throw KeychainError.duplicateItem
     }
 
     /// Save an IdentityKey
@@ -181,9 +245,10 @@ final class KeychainRepositoryImpl: KeychainRepository {
     /// Retrieve all Identities
     func getAllIdentities() throws -> [Identity] {
         let metadataList = try getAllIdentityMetadata()
-        return metadataList.map { metadata in
+        let identities = metadataList.map { metadata in
             Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey)
         }
+        return try identities + taggedMetadata.all().map(taggedIdentity)
     }
     
     /// Retrieve metadata for a specific ID
@@ -216,13 +281,46 @@ final class KeychainRepositoryImpl: KeychainRepository {
     }
 
     func getIdentity(id: UUID) throws -> Identity {
-        let metadata = try getIdentityMetadata(id: id)
+        do {
+            let metadata = try getIdentityMetadata(id: id)
+            return Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey)
+        } catch KeychainError.itemNotFound {
+            return taggedIdentity(id: id, data: try taggedMetadata.data(id: id))
+        }
+    }
 
-        return Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey)
+    /// Metadata that a later version wrote differently still gives an identity, so that the user can
+    /// see and delete it, and so that a space keeps it as its default.
+    private func taggedIdentity(id: UUID, data: Data) -> Identity {
+        guard let metadata = try? JSONDecoder().decode(TaggedMetadata.self, from: data), metadata.id == id else {
+            return Identity(id: id, nickname: "Unknown Identity", publicKey: "", isReadOnly: true)
+        }
+        return Identity(id: id, nickname: metadata.nickname, publicKey: metadata.publicKey, isReadOnly: !metadata.isUsable)
+    }
+
+    /// Throws `cannotVerify` for an identity that this version can only show and delete.
+    private func usableTaggedMetadata(id: UUID) throws -> TaggedMetadata {
+        let data = try taggedMetadata.data(id: id)
+        guard !taggedIdentity(id: id, data: data).isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
+        return try JSONDecoder().decode(TaggedMetadata.self, from: data)
     }
 
     /// Retrieve the private key
     func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
+        do {
+            return try getUntaggedPrivateKey(id: id)
+        } catch KeychainError.itemNotFound {
+            _ = try usableTaggedMetadata(id: id)
+            let key = try JSONDecoder().decode(TaggedPrivateKey.self, from: taggedPrivateKeys.data(id: id))
+            guard let suiteID = SignatureSuiteID(tag: key.suite, publicKeys: []) else {
+                throw ReadOnlyRecordError.cannotVerify
+            }
+            return PrivateKeyMaterial(suiteID: suiteID, bytes: key.privateKey)
+        }
+    }
+
+    /// Retrieve the private key of a P-256 Identity
+    private func getUntaggedPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: servicePrivateKey,
@@ -271,7 +369,12 @@ final class KeychainRepositoryImpl: KeychainRepository {
     
     /// Update the nickname of an IdentityKey
     func updateNickname(id: UUID, newNickname: String) throws {
-        let existingMetadata = try getIdentityMetadata(id: id)
+        let existingMetadata: IdentityMetadataKeychainItem
+        do {
+            existingMetadata = try getIdentityMetadata(id: id)
+        } catch KeychainError.itemNotFound {
+            return try updateTaggedNickname(id: id, newNickname: newNickname)
+        }
 
         let encoder = JSONEncoder()
         let updatedMetadata = IdentityMetadataKeychainItem(
@@ -303,11 +406,22 @@ final class KeychainRepositoryImpl: KeychainRepository {
         }
     }
     
+    private func updateTaggedNickname(id: UUID, newNickname: String) throws {
+        // Writing back a read-only one would drop anything that a later version stored with it.
+        let metadata = try usableTaggedMetadata(id: id)
+        let updated = TaggedMetadata(
+            id: metadata.id, nickname: newNickname, publicKey: metadata.publicKey, suite: metadata.suite
+        )
+        try taggedMetadata.replace(try JSONEncoder().encode(updated), id: id)
+    }
+
     // MARK: - Delete
     
     /// Delete the IdentityKey for a specific ID (both metadata and private key)
     func deleteIdentityKey(id: UUID) throws {
-        try deleteItems(in: [serviceMetadata, servicePrivateKey], id: id)
+        try deleteItems(
+            in: [serviceMetadata, servicePrivateKey, taggedMetadata.service, taggedPrivateKeys.service], id: id
+        )
     }
 
     /// Delete all IdentityKeys (both metadata and private keys)
@@ -373,8 +487,8 @@ extension KeychainRepositoryImpl {
 
     /// Verify a signature (public key retrieved from Identity ID)
     func verifySignature(_ signature: String, for message: String, withIdentityId identityId: UUID) throws -> Bool {
-        let metadata = try getIdentityMetadata(id: identityId)
-        return try verifySignature(signature, for: message, withPublicKeyString: metadata.publicKey)
+        let identity = try getIdentity(id: identityId)
+        return try verifySignature(signature, for: message, withPublicKeyString: identity.publicKey)
     }
 
     /// Verify a signature (using a JWK public key string)
@@ -402,7 +516,7 @@ extension KeychainRepositoryImpl {
         // Re-derive JWK public key from raw representation
         let newPublicKey = try privateKey.publicKey
 
-        try deleteIdentityKey(id: id)
+        try deleteItems(in: [serviceMetadata, servicePrivateKey], id: id)
         try saveIdentityKey(
             .init(
                 id: oldMetadata.id,
