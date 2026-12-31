@@ -44,7 +44,7 @@ struct OrphanedProposeGroupView: View {
                 Spacer()
             } else {
                 List {
-                    ForEach(proposes) { propose in
+                    ForEach(proposes, id: \.rowID) { propose in
                         ProposeRowView(propose: propose, space: placeholderSpace) {
                             // Refresh on signing
                         }

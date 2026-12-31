@@ -56,10 +56,23 @@ final class ProposeRowViewModel {
             .joined(separator: ", ")
     }
 
+    /// The default identity, unless this version cannot sign with it.
+    var signingIdentity: Identity? {
+        defaultIdentity?.isReadOnly == true ? nil : defaultIdentity
+    }
+
     var shouldShowSignButton: Bool {
-        guard let identity = defaultIdentity else { return false }
+        guard !propose.isReadOnly, let identity = signingIdentity else { return false }
         let canSign = CanSignProposeUseCaseImpl().execute(identity: identity, propose: propose)
         return canSign && pendingServerUpdate == nil && signState != .succeeded
+    }
+
+    var shouldShowDissolveButton: Bool {
+        !propose.isReadOnly && propose.localStatus == .proposed
+    }
+
+    var shouldShowHonorPartButtons: Bool {
+        !propose.isReadOnly && propose.localStatus == .signed
     }
 
     var hasLocallyHonored: Bool {
@@ -113,6 +126,8 @@ final class ProposeRowViewModel {
     }
 
     func checkServerStatus() async {
+        // There is nothing to compare the server's answer with.
+        guard !propose.isReadOnly else { return }
         guard !isCheckingServer else { return }
         guard space.urls.hasUsableServerURL else {
             serverStatus = .localOnly

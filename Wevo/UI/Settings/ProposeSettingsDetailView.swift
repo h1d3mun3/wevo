@@ -29,6 +29,10 @@ private struct ProposeSettingsDetailContent: View {
 
     var body: some View {
         List {
+            if viewModel.propose.isReadOnly {
+                CannotVerifySection()
+            }
+
             Section("Message") {
                 Text(viewModel.propose.message)
                     .font(.body)
@@ -88,7 +92,7 @@ private struct ProposeSettingsDetailContent: View {
             }
 
             if viewModel.hasEventTimestamps {
-                Section("Event Timestamps") {
+                Section(viewModel.propose.isReadOnly ? "Event Timestamps (Not Verified)" : "Event Timestamps") {
                     if let ts = viewModel.propose.counterpartySignTimestamp {
                         timestampRow("Counterparty Signed At", iso8601: ts)
                     }
@@ -129,11 +133,16 @@ private struct ProposeSettingsDetailContent: View {
 
             Section("Status") {
                 LabeledContent("Local Status") {
-                    HStack(spacing: 4) {
-                        Image(systemName: viewModel.propose.localStatus == .proposed ? "clock" : "checkmark.circle.fill")
-                            .foregroundStyle(viewModel.propose.localStatus == .proposed ? .orange : .green)
-                        Text(viewModel.propose.localStatus.rawValue.capitalized)
+                    if viewModel.propose.isReadOnly {
+                        CannotVerifyLabel()
                             .font(.caption)
+                    } else {
+                        HStack(spacing: 4) {
+                            Image(systemName: viewModel.propose.localStatus == .proposed ? "clock" : "checkmark.circle.fill")
+                                .foregroundStyle(viewModel.propose.localStatus == .proposed ? .orange : .green)
+                            Text(viewModel.propose.localStatus.rawValue.capitalized)
+                                .font(.caption)
+                        }
                     }
                 }
             }
@@ -163,8 +172,13 @@ private struct ProposeSettingsDetailContent: View {
     @ViewBuilder
     private func participantRow(publicKey: String, role: String, isSigned: Bool) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: isSigned ? "checkmark.circle.fill" : "clock")
-                .foregroundStyle(isSigned ? .green : .orange)
+            if viewModel.propose.isReadOnly {
+                Image(systemName: "questionmark.circle")
+                    .foregroundStyle(.secondary)
+            } else {
+                Image(systemName: isSigned ? "checkmark.circle.fill" : "clock")
+                    .foregroundStyle(isSigned ? .green : .orange)
+            }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(viewModel.nickname(for: publicKey))
