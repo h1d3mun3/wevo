@@ -224,7 +224,8 @@ newline) and canonical JSON (Apple and Linux JSON encoders can produce different
 - New-suite proposes and contacts use **separate SwiftData models**, and new-suite private
   keys use a **separate Keychain service** (`kSecAttrService`), so that old builds cannot
   see or overwrite them. The existing private key service holds P-256 keys only, and old
-  builds assume that. Model and service names are not decided.
+  builds assume that. Names and the choice of store are in
+  [Decision 0009](0009-storage-for-new-suite-data.md).
 - Deleting all identities also covers the new service.
 - A record of a suite the build does not know is **kept read-only** and shown as "cannot
   verify". Nothing in it is recomputed or rewritten.
