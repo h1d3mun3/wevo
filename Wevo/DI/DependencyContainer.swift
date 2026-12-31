@@ -29,8 +29,14 @@ final class AppDependencyContainer: DependencyContainer {
 
     private(set) lazy var keychainRepository: KeychainRepository = KeychainRepositoryImpl()
     private(set) lazy var spaceRepository: SpaceRepository = SpaceRepositoryImpl(modelContext: modelContext)
-    private(set) lazy var proposeRepository: ProposeRepository = ProposeRepositoryImpl(modelContext: modelContext)
-    private(set) lazy var contactRepository: ContactRepository = ContactRepositoryImpl(modelContext: modelContext)
+    private(set) lazy var proposeRepository: ProposeRepository = RoutingProposeRepository(
+        p256: ProposeRepositoryImpl(modelContext: modelContext),
+        tagged: TaggedProposeRepository(modelContext: modelContext)
+    )
+    private(set) lazy var contactRepository: ContactRepository = RoutingContactRepository(
+        p256: ContactRepositoryImpl(modelContext: modelContext),
+        tagged: TaggedContactRepository(modelContext: modelContext)
+    )
     private(set) lazy var authenticateAndExportIdentityUseCase: any AuthenticateAndExportIdentityUseCase = AuthenticateAndExportIdentityUseCaseImpl(keychainRepository: keychainRepository)
     private(set) lazy var exportIdentityAsContactUseCase: any ExportIdentityAsContactUseCase = ExportIdentityAsContactUseCaseImpl()
     private(set) lazy var cleanupExportFileUseCase: any CleanupExportFileUseCase = CleanupExportFileUseCaseImpl()

@@ -24,7 +24,8 @@ protocol ContactRepository {
     func delete(_ contact: Contact) throws
 }
 
-/// Repository providing CRUD operations for Contact using SwiftData
+/// Contacts with a P-256 key only, in the model that every release reads. The app uses it through
+/// `RoutingContactRepository`.
 @MainActor
 final class ContactRepositoryImpl: ContactRepository {
 
