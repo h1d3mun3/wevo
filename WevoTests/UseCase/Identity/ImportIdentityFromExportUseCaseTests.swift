@@ -119,16 +119,18 @@ struct ImportIdentityFromExportUseCaseTests {
         #expect(!mockKeychainRepository.createIdentityCalled)
     }
 
-    @Test("An identity that cannot be verified is never replaced", arguments: [false, true])
-    func executeRefusesToReplaceAReadOnlyIdentity(alsoP256: Bool) throws {
+    /// The file holds a P-256 key, which cannot be stored under an ID that a tagged identity has, so
+    /// replacing would delete keys and then fail.
+    @Test("An identity of another suite is never replaced", arguments: [false, true], [false, true])
+    func executeRefusesToReplaceATaggedIdentity(isReadOnly: Bool, alsoP256: Bool) throws {
         let id = UUID()
-        let readOnly = Identity(id: id, nickname: "Future", publicKey: "future key", isReadOnly: true, isTagged: true)
+        let tagged = Identity(id: id, nickname: "Other", publicKey: "other key", isReadOnly: isReadOnly, isTagged: true)
         let p256 = Identity(id: id, nickname: "Old Key", publicKey: "OldPublicKey")
-        mockKeychainRepository.getAllIdentitiesResult = (alsoP256 ? [p256] : []) + [readOnly]
+        mockKeychainRepository.getAllIdentitiesResult = (alsoP256 ? [p256] : []) + [tagged]
         let (export, _) = try Self.makeEncryptedExport(id: id, passphrase: "pass1234abcd")
 
         for confirmed in [false, true] {
-            #expect(throws: ImportIdentityFromExportUseCaseError.existingIdentityIsReadOnly) {
+            #expect(throws: ImportIdentityFromExportUseCaseError.existingIdentityCannotBeReplaced) {
                 try ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository)
                     .execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: confirmed)
             }

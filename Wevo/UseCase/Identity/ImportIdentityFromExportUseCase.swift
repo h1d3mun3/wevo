@@ -11,7 +11,7 @@ enum ImportIdentityFromExportUseCaseError: Error, LocalizedError {
     case invalidPrivateKeyEncoding
     case invalidPrivateKeyFormat
     case identityAlreadyExists
-    case existingIdentityIsReadOnly
+    case existingIdentityCannotBeReplaced
     case legacyPlaintextUnsupported
     case decryptionFailed
     case publicKeyMismatch
@@ -24,8 +24,8 @@ enum ImportIdentityFromExportUseCaseError: Error, LocalizedError {
             return "Invalid private key format. Not a valid P256 key."
         case .identityAlreadyExists:
             return "An identity with this ID already exists on this device."
-        case .existingIdentityIsReadOnly:
-            return "An identity with this ID already exists on this device, and this version of Wevo cannot verify it. It was not replaced."
+        case .existingIdentityCannotBeReplaced:
+            return "An identity with this ID already exists on this device, and it uses another type of key, so this file cannot replace it. Nothing was changed."
         case .legacyPlaintextUnsupported:
             return "This is an old, unencrypted identity export and can no longer be imported. Please re-export it from an updated version of the app."
         case .decryptionFailed:
@@ -94,11 +94,12 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
         // Only after the import is fully validated: if an identity with this ID already exists,
         // require explicit confirmation before replacing it — importing must never silently
         // overwrite an existing private key, and a malformed/tampered file must never destroy one.
-        // One that this version cannot verify is never replaced: the user cannot tell what is lost.
+        // A tagged one is never replaced, usable or not: its ID cannot also hold the P-256 key of
+        // this file, so the import would fail after the delete.
         // If the list cannot be read, `createIdentity` still refuses an ID that is in use.
         let existing = ((try? keychainRepository.getAllIdentities()) ?? []).filter { $0.id == exportData.id }
-        guard !existing.contains(where: \.isReadOnly) else {
-            throw ImportIdentityFromExportUseCaseError.existingIdentityIsReadOnly
+        guard !existing.contains(where: \.isTagged) else {
+            throw ImportIdentityFromExportUseCaseError.existingIdentityCannotBeReplaced
         }
         if !existing.isEmpty, !overwriteConfirmed {
             throw ImportIdentityFromExportUseCaseError.identityAlreadyExists
