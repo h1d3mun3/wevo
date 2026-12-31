@@ -13,6 +13,10 @@
       {
         "key" : "WEVO_DISABLE_CLOUDKIT_MIRRORING",
         "value" : "1"
+      },
+      {
+        "key" : "WEVO_IN_MEMORY_STORE",
+        "value" : "1"
       }
     ],
     "performanceAntipatternCheckerEnabled" : true,

@@ -16,7 +16,7 @@ struct WevoApp: App {
     /// `WEVO_DISABLE_CLOUDKIT_MIRRORING` environment variable that `Wevo.xctestplan` sets.
     ///
     /// Unit tests run *inside* this process (the `WevoTests` target sets `TEST_HOST` to the app),
-    /// so `sharedModelContainer` below is built for real during a test run. No test environment
+    /// so `sharedModelContainer` below is built during a test run too. No test environment
     /// has a signed-in iCloud account, and the app does carry the CloudKit entitlement, so
     /// `.automatic` does not quietly skip mirroring — it attempts setup, fails, and retries,
     /// burying the diagnostics log in noise that has already caused one misdiagnosis.
@@ -28,32 +28,49 @@ struct WevoApp: App {
     static var cloudKitMirroringDisabled: Bool {
         ProcessInfo.processInfo.environment["WEVO_DISABLE_CLOUDKIT_MIRRORING"] != nil
     }
+
+    /// True when this launch must not touch the real store, which on a Mac is the user's own, and
+    /// which opening can migrate for good (Decision 0009). `Wevo.xctestplan` asks for it with
+    /// `WEVO_IN_MEMORY_STORE`.
+    ///
+    /// Xcode's variable is only a second line of defence, for a test run without that plan: the
+    /// harm would be done before any test could fail.
+    static var usesInMemoryStore: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["WEVO_IN_MEMORY_STORE"] != nil || environment["XCTestConfigurationFilePath"] != nil
+    }
 #endif
 
     /// Built from the models only, so stores keep recording SwiftData's default version, 1.0.0, as
     /// every release has. The migration plan recognizes a store by its entity hashes instead.
     static let schema = Schema(CurrentSchema.models)
 
-    var sharedModelContainer: ModelContainer = {
-        let schema = WevoApp.schema
-
+    static var storeConfiguration: ModelConfiguration {
         // Compiled for DEBUG only, on purpose: a release binary must contain no path that can
-        // turn mirroring off, so no stray environment variable can stop a shipped app syncing.
+        // turn mirroring off or leave the real store, so no stray environment variable can stop a
+        // shipped app syncing or saving.
         #if DEBUG
+        if usesInMemoryStore {
+            return ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        }
         let cloudKitDatabase: ModelConfiguration.CloudKitDatabase =
             WevoApp.cloudKitMirroringDisabled ? .none : .automatic
         #else
         let cloudKitDatabase: ModelConfiguration.CloudKitDatabase = .automatic
         #endif
 
-        let modelConfiguration = ModelConfiguration(
+        return ModelConfiguration(
             schema: schema,
             groupContainer: .identifier("group.com.h1d3mun3.Wevo"),
             cloudKitDatabase: cloudKitDatabase
         )
+    }
 
+    var sharedModelContainer: ModelContainer = {
         do {
-            return try ModelContainer(for: schema, migrationPlan: SpaceMigrationPlan.self, configurations: [modelConfiguration])
+            return try ModelContainer(
+                for: WevoApp.schema, migrationPlan: SpaceMigrationPlan.self, configurations: [WevoApp.storeConfiguration]
+            )
         } catch {
             fatalError("Could not create ModelContainer: \(error)")
         }

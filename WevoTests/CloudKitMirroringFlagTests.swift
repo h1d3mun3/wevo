@@ -9,8 +9,8 @@ import Foundation
 
 /// Guards the contract between `Wevo.xctestplan` and `WevoApp.cloudKitMirroringDisabled`.
 ///
-/// Unit tests run inside the app process, so `WevoApp.sharedModelContainer` is built for real
-/// during a test run. If the flag stops arriving, mirroring silently comes back on and the
+/// Unit tests run inside the app process, so `WevoApp.sharedModelContainer` is built during
+/// a test run too. If the flag stops arriving, mirroring silently comes back on and the
 /// diagnostics log fills with CloudKit setup failures again — a regression nobody notices from
 /// a green test run. These two tests make it a red one instead.
 ///
