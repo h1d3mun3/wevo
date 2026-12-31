@@ -257,6 +257,14 @@ newline) and canonical JSON (Apple and Linux JSON encoders can produce different
 ## Consequences
 
 - Nothing that exists breaks: v1 bytes, records, keys and verification are unchanged.
+  One exception, accepted in [#152](https://www.github.com/h1d3mun3/wevo/issues/152): a v1
+  propose with a participant key that is not a P-256 key, because a contact could hold any
+  text as its key. The record is kept as it is, but signing, honoring, parting, dissolving,
+  importing and merging server signatures are refused. The Dissolve button is still offered
+  for an open one, and fails with a message. The verified status badge shows such a record as
+  proposed even if its creator dissolved or parted it, while the lists, which go by the
+  signatures present, still show it as dissolved or parted. No such record is known to be in
+  use.
 - **Older builds** cannot verify new-suite data. Raising a file version helps only where
   the reader checks it. Propose import gains that check in
   [wevo#158](https://www.github.com/h1d3mun3/wevo/pull/158)
