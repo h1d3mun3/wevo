@@ -25,6 +25,14 @@ nonisolated struct PublicKeyMaterial {
         return nil
     }
 
+    /// Whether v1 signatures by this key can be verified. The key's suite says so in every spelling
+    /// that releases accept, and it ignores `kty`, so a key that calls itself ML-DSA is refused here.
+    static func isP256Key(_ jwk: String) -> Bool {
+        struct Fields: Decodable { let kty: String }
+        let keyType = (try? JSONDecoder().decode(Fields.self, from: Data(jwk.utf8)))?.kty
+        return PublicKeyMaterial(jwk)?.suiteID == .p256V1 && keyType != "AKP"
+    }
+
     /// First 16 bytes (128 bits) of SHA-256 of the raw key, as colon-separated hex.
     ///
     /// The fingerprint is the out-of-band anchor for verifying a contact's key, so it must be wide

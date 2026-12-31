@@ -33,7 +33,7 @@ nonisolated enum SignedMessageLayout {
     init(signatureVersion: Int, participantPublicKeys: [String]) throws {
         switch signatureVersion {
         case 1:
-            guard participantPublicKeys.allSatisfy(Self.isP256Key) else { throw Unsupported.versionDoesNotFitKeys }
+            guard participantPublicKeys.allSatisfy(PublicKeyMaterial.isP256Key) else { throw Unsupported.versionDoesNotFitKeys }
             self = .v1
         case SignedMessageV2.signatureVersion:
             guard participantPublicKeys.allSatisfy({ (try? SignedMessageV2.rawPublicKey(fromJWK: $0)) != nil }) else {
@@ -43,14 +43,6 @@ nonisolated enum SignedMessageLayout {
         default:
             throw Unsupported.unknownVersion
         }
-    }
-
-    /// Whether v1 signatures by this key can be verified. The key's suite says so in every spelling
-    /// that releases accept, and it ignores `kty`, so a key that calls itself ML-DSA is refused here.
-    private static func isP256Key(_ jwk: String) -> Bool {
-        struct Fields: Decodable { let kty: String }
-        let keyType = (try? JSONDecoder().decode(Fields.self, from: Data(jwk.utf8)))?.kty
-        return PublicKeyMaterial(jwk)?.suiteID == .p256V1 && keyType != "AKP"
     }
 }
 
