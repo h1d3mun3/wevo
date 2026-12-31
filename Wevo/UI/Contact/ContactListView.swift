@@ -13,11 +13,12 @@ struct ContactListView: View {
 
     @State private var contacts: [Contact] = []
     @State private var shouldShowCreateContact = false
+    @State private var unverifiedToDelete: [Contact] = []
 
     var body: some View {
         NavigationStack {
             List {
-                ForEach(contacts) { contact in
+                ForEach(contacts, id: \.rowID) { contact in
                     NavigationLink {
                         ContactDetailView(contact: contact)
                     } label: {
@@ -28,10 +29,18 @@ struct ContactListView: View {
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.middle)
+                            if contact.isReadOnly {
+                                CannotVerifyLabel()
+                                    .font(.caption)
+                            }
                         }
                     }
                 }
-                .onDelete(perform: deleteContacts)
+                .onDelete { offsets in
+                    let selected = offsets.map { contacts[$0] }
+                    deleteContacts(selected.filter { !$0.isReadOnly })
+                    unverifiedToDelete = selected.filter(\.isReadOnly)
+                }
 
                 Button(action: { shouldShowCreateContact = true }) {
                     Text("Add Contact")
@@ -45,6 +54,7 @@ struct ContactListView: View {
                 }
 #endif
             }
+            .confirmsDeletion(of: $unverifiedToDelete, delete: deleteContacts)
             .task {
                 loadContacts()
             }
@@ -70,11 +80,11 @@ struct ContactListView: View {
         }
     }
 
-    private func deleteContacts(offsets: IndexSet) {
+    private func deleteContacts(_ selected: [Contact]) {
         let useCase = DeleteContactUseCaseImpl(contactRepository: deps.contactRepository)
         do {
-            for index in offsets {
-                try useCase.execute(contacts[index])
+            for contact in selected {
+                try useCase.execute(contact)
             }
             loadContacts()
         } catch {

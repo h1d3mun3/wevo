@@ -48,8 +48,14 @@ private struct EditSpaceContent: View {
                 Section("Default Key") {
                     HStack {
                         if let identity = viewModel.selectedIdentity {
-                            Text(identity.nickname)
-                                .font(.body)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(identity.nickname)
+                                    .font(.body)
+                                if identity.isReadOnly {
+                                    CannotVerifyLabel()
+                                        .font(.caption)
+                                }
+                            }
                         } else {
                             Text(viewModel.isDefaultIdentityMissing ? "Not found on this device" : "None")
                                 .foregroundStyle(.tertiary)

@@ -15,3 +15,11 @@ struct RecordRowID: Hashable {
 extension Propose {
     var rowID: RecordRowID { RecordRowID(id: id, isTagged: isTagged) }
 }
+
+extension Contact {
+    var rowID: RecordRowID { RecordRowID(id: id, isTagged: isTagged) }
+}
+
+extension Identity {
+    var rowID: RecordRowID { RecordRowID(id: id, isTagged: isTagged) }
+}

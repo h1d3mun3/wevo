@@ -30,6 +30,10 @@ struct SpaceHeaderView: View {
                         Text("Default Key: \(identity.nickname)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        if identity.isReadOnly {
+                            CannotVerifyLabel()
+                                .font(.caption)
+                        }
                     }
                 }
 

@@ -12,6 +12,8 @@ struct ContactListSettingsView: View {
 
     var onDelete: () -> Void = {}
 
+    @State private var unverifiedToDelete: [Contact] = []
+
     var body: some View {
         List {
             if contacts.isEmpty {
@@ -19,7 +21,7 @@ struct ContactListSettingsView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .center)
             } else {
-                ForEach(contacts) { contact in
+                ForEach(contacts, id: \.rowID) { contact in
                     NavigationLink {
                         ContactDetailView(contact: contact)
                     } label: {
@@ -31,18 +33,24 @@ struct ContactListSettingsView: View {
                                 .font(.caption)
                                 .fontDesign(.monospaced)
                                 .foregroundStyle(.secondary)
+
+                            if contact.isReadOnly {
+                                CannotVerifyLabel()
+                                    .font(.caption)
+                            }
                         }
                         .padding(.vertical, 4)
                     }
                 }
                 .onDelete { indexSet in
-                    for index in indexSet {
-                        deleteContact(contacts[index])
-                    }
+                    let selected = indexSet.map { contacts[$0] }
+                    selected.filter { !$0.isReadOnly }.forEach(deleteContact)
+                    unverifiedToDelete = selected.filter(\.isReadOnly)
                 }
             }
         }
         .listStyle(.plain)
+        .confirmsDeletion(of: $unverifiedToDelete) { $0.forEach(deleteContact) }
     }
 
     private func deleteContact(_ contact: Contact) {
