@@ -19,6 +19,7 @@ final class ProposeRowViewModel {
     var propose: Propose
     var space: Space
     private let deps: any DependencyContainer
+    private let apiClient: ProposeAPIClientProtocol?
 
     var shareURL: URL?
     var shareError: String?
@@ -116,10 +117,11 @@ final class ProposeRowViewModel {
         }
     }
 
-    init(propose: Propose, space: Space, deps: any DependencyContainer) {
+    init(propose: Propose, space: Space, deps: any DependencyContainer, apiClient: ProposeAPIClientProtocol? = nil) {
         self.propose = propose
         self.space = space
         self.deps = deps
+        self.apiClient = apiClient
     }
 
     // MARK: - Actions
@@ -162,24 +164,33 @@ final class ProposeRowViewModel {
         isCheckingServer = true
         serverStatus = .checking
 
-        let useCase = CheckProposeServerStatusUseCaseImpl(keychainRepository: deps.keychainRepository)
+        let useCase = CheckProposeServerStatusUseCaseImpl(keychainRepository: deps.keychainRepository, apiClient: apiClient)
+        let myPublicKey = defaultIdentity?.publicKey
+        let answer: Result<ProposeServerCheckResult, Error>
         do {
-            let myPublicKey = defaultIdentity?.publicKey
-            let result = try await useCase.execute(propose: propose, serverURLs: space.urls, myPublicKey: myPublicKey)
+            answer = .success(try await useCase.execute(propose: propose, serverURLs: space.urls, myPublicKey: myPublicKey))
+        } catch {
+            answer = .failure(error)
+        }
+        isCheckingServer = false
+
+        // The default identity changed while waiting, and the check asked for then was skipped.
+        // The answer is about the previous identity, so ask again.
+        guard myPublicKey == defaultIdentity?.publicKey else { return await checkServerStatus() }
+
+        switch answer {
+        case .success(let result):
             serverStatus = .exists
-            isCheckingServer = false
             pendingServerUpdate = result.pendingServerUpdate
             myHonorSigned = result.myHonorSigned
             myPartSigned = result.myPartSigned
             pendingLocalResend = result.pendingLocalResend
-        } catch CheckProposeServerStatusUseCaseError.proposeNotFound {
+        case .failure(CheckProposeServerStatusUseCaseError.proposeNotFound):
             Logger.propose.info("Propose not found on server: \(self.propose.id, privacy: .private)")
             serverStatus = .notFound
-            isCheckingServer = false
-        } catch {
+        case .failure(let error):
             Logger.propose.warning("Server status check error: \(error, privacy: .public)")
             serverStatus = .error(error.localizedDescription)
-            isCheckingServer = false
         }
     }
 

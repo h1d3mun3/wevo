@@ -45,6 +45,9 @@ nonisolated class MockProposeAPIClient: ProposeAPIClientProtocol {
     var getProposeResult: HashedPropose?
     var getProposeError: Error?
     var getProposeCalledWithID: UUID?
+    var getProposeCallCount = 0
+    /// Runs while a request is in flight.
+    var duringGetPropose: (@MainActor () async -> Void)?
 
     // MARK: - Protocol Implementation
 
@@ -99,6 +102,8 @@ nonisolated class MockProposeAPIClient: ProposeAPIClientProtocol {
 
     func getPropose(proposeID: UUID) async throws -> HashedPropose {
         getProposeCalledWithID = proposeID
+        getProposeCallCount += 1
+        await duringGetPropose?()
 
         if let error = getProposeError {
             throw error
