@@ -24,9 +24,18 @@ protocol ProposeRepository {
     func fetchAll(for spaceID: UUID) throws -> [Propose]
     func fetchAllOrphaned(validSpaceIDs: Set<UUID>) throws -> [Propose]
     func fetch(by id: UUID) throws -> Propose
+    /// The stored copy of `propose`, and never another kind of propose with the same ID.
+    func fetchLatest(of propose: Propose) throws -> Propose
     func update(_ propose: Propose) throws
     func delete(_ propose: Propose) throws
     func deleteAll(for spaceID: UUID) throws
+}
+
+extension ProposeRepository {
+    /// A repository of one kind has nothing to tell apart.
+    func fetchLatest(of propose: Propose) throws -> Propose {
+        try fetch(by: propose.id)
+    }
 }
 
 /// P-256 proposes only, in the model that every release reads. The app uses it through

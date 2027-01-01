@@ -35,7 +35,7 @@ extension PartProposeUseCaseImpl: PartProposeUseCase {
         // Re-fetch the latest persisted copy so a stale in-memory snapshot can never silently
         // overwrite newer signatures recorded after this row was seeded (e.g. a Part must not
         // wipe an honor signature the DB already holds).
-        let propose = (try? proposeRepository.fetch(by: input.id)) ?? input
+        let propose = (try? proposeRepository.fetchLatest(of: input)) ?? input
 
         guard propose.localStatus == .signed else {
             throw PartProposeUseCaseError.statusIsNotSigned

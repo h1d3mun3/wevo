@@ -150,7 +150,7 @@ final class ProposeRowViewModel {
             serverStatus = .localOnly
             // Local-only mode has no server backstop: re-sync from the local store so a row
             // seeded from a stale parent snapshot can't re-enable or mislabel Honor/Part.
-            if let latest = try? deps.proposeRepository.fetch(by: propose.id) {
+            if let latest = try? deps.proposeRepository.fetchLatest(of: propose) {
                 propose = latest
                 // Propose content may have changed, so any prepared share export is now stale.
                 shareURL = nil
@@ -273,7 +273,7 @@ final class ProposeRowViewModel {
     }
 
     private func reloadPropose() {
-        if let latest = try? deps.proposeRepository.fetch(by: propose.id) {
+        if let latest = try? deps.proposeRepository.fetchLatest(of: propose) {
             self.propose = latest
         }
         // The propose content changed, so any prepared share export is now stale.
@@ -324,7 +324,7 @@ final class ProposeRowViewModel {
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: deps.proposeRepository, keychainRepository: deps.keychainRepository)
         do {
             try useCase.execute(proposeID: propose.id, serverPropose: serverPropose)
-            if let latest = try? deps.proposeRepository.fetch(by: propose.id) {
+            if let latest = try? deps.proposeRepository.fetchLatest(of: propose) {
                 self.propose = latest
             }
             // The propose content changed, so any prepared share export is now stale.

@@ -34,7 +34,7 @@ extension DissolveProposeUseCaseImpl: DissolveProposeUseCase {
     func execute(propose input: Propose, identityID: UUID, serverURLs: [String]) async throws {
         // Re-fetch the latest persisted copy so a stale in-memory snapshot can never silently
         // overwrite newer signatures recorded after this row was seeded.
-        let propose = (try? proposeRepository.fetch(by: input.id)) ?? input
+        let propose = (try? proposeRepository.fetchLatest(of: input)) ?? input
 
         guard propose.localStatus == .proposed else {
             throw DissolveProposeUseCaseError.statusIsNotProposed

@@ -35,7 +35,7 @@ struct ProposeDetailView: View {
     private func reloadPropose() {
         let useCase = GetProposeUseCaseImpl(proposeRepository: deps.proposeRepository)
         do {
-            currentPropose = try useCase.execute(id: propose.id)
+            currentPropose = try useCase.execute(propose)
         } catch ProposeRepositoryError.proposeNotFound {
             dismiss()
         } catch {
