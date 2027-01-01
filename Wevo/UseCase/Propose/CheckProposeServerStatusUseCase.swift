@@ -35,6 +35,7 @@ enum CheckProposeServerStatusUseCaseError: Error {
 struct CheckProposeServerStatusUseCaseImpl {
     let keychainRepository: KeychainRepository
     let apiClient: ProposeAPIClientProtocol?
+    var servers = ProposeServers()
 
     init(keychainRepository: KeychainRepository, apiClient: ProposeAPIClientProtocol? = nil) {
         self.keychainRepository = keychainRepository
@@ -48,7 +49,7 @@ extension CheckProposeServerStatusUseCaseImpl: CheckProposeServerStatusUseCase {
             throw CheckProposeServerStatusUseCaseError.invalidServerURL
         }
 
-        let client = apiClient ?? ResilientProposeAPIClient(urls: serverURLs)
+        let client = try apiClient ?? servers.client(urls: serverURLs, for: propose)
         let hashedPropose: HashedPropose
         do {
             hashedPropose = try await client.getPropose(proposeID: propose.id)

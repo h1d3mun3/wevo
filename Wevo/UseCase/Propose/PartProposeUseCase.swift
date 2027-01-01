@@ -22,6 +22,7 @@ struct PartProposeUseCaseImpl {
     let keychainRepository: KeychainRepository
     let proposeRepository: ProposeRepository
     let apiClient: ProposeAPIClientProtocol?
+    var servers = ProposeServers()
 
     init(keychainRepository: KeychainRepository, proposeRepository: ProposeRepository, apiClient: ProposeAPIClientProtocol? = nil) {
         self.keychainRepository = keychainRepository
@@ -86,7 +87,7 @@ extension PartProposeUseCaseImpl: PartProposeUseCase {
             timestamp: timestamp
         )
 
-        let client = apiClient ?? ResilientProposeAPIClient(urls: serverURLs)
+        let client = try apiClient ?? servers.client(urls: serverURLs, for: propose)
         try await client.partPropose(proposeID: propose.id, input: input)
         Logger.propose.info("Sent Part to server: \(propose.id, privacy: .private)")
     }

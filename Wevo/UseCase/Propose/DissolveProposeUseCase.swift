@@ -22,6 +22,7 @@ struct DissolveProposeUseCaseImpl {
     let keychainRepository: KeychainRepository
     let proposeRepository: ProposeRepository
     let apiClient: ProposeAPIClientProtocol?
+    var servers = ProposeServers()
 
     init(keychainRepository: KeychainRepository, proposeRepository: ProposeRepository, apiClient: ProposeAPIClientProtocol? = nil) {
         self.keychainRepository = keychainRepository
@@ -86,7 +87,7 @@ extension DissolveProposeUseCaseImpl: DissolveProposeUseCase {
             timestamp: timestamp
         )
 
-        let client = apiClient ?? ResilientProposeAPIClient(urls: serverURLs)
+        let client = try apiClient ?? servers.client(urls: serverURLs, for: propose)
         try await client.dissolvePropose(proposeID: propose.id, input: input)
         Logger.propose.info("Sent Dissolve to server: \(propose.id, privacy: .private)")
     }

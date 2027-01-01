@@ -23,6 +23,7 @@ struct SignProposeUseCaseImpl {
     let keychainRepository: KeychainRepository
     let proposeRepository: ProposeRepository
     let apiClient: ProposeAPIClientProtocol?
+    var servers = ProposeServers()
 
     init(keychainRepository: KeychainRepository, proposeRepository: ProposeRepository, apiClient: ProposeAPIClientProtocol? = nil) {
         self.keychainRepository = keychainRepository
@@ -91,7 +92,7 @@ extension SignProposeUseCaseImpl: SignProposeUseCase {
             timestamp: signTimestamp
         )
 
-        let client = apiClient ?? ResilientProposeAPIClient(urls: serverURLs)
+        let client = try apiClient ?? servers.client(urls: serverURLs, for: propose)
         try await client.signPropose(proposeID: propose.id, input: input)
         Logger.propose.info("Sent Counterparty signature to server: \(propose.id, privacy: .private)")
     }

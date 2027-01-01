@@ -54,6 +54,19 @@ extension Propose {
         }
     }
 
+    /// The suite that a server has to support to hold this propose. It follows from the declared
+    /// version, as on the server, which checks itself whether the keys fit. A version that this app
+    /// does not know is never taken for P-256.
+    var signatureSuiteID: SignatureSuiteID {
+        get throws {
+            switch signatureVersion {
+            case 1: .p256V1
+            case SignedMessageV2.signatureVersion: .mldsa65V1
+            default: throw SignedMessageLayout.Unsupported.unknownVersion
+            }
+        }
+    }
+
     /// Call before making or checking a v1 message for this propose.
     func requireV1Layout() throws {
         guard try signedMessageLayout == .v1 else { throw SignedMessageLayout.Unsupported.notAvailable }
