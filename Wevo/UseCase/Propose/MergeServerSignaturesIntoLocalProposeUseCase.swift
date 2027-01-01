@@ -83,31 +83,15 @@ extension MergeServerSignaturesIntoLocalProposeUseCaseImpl: MergeServerSignature
         let crDissolve = adopt(localSig: localPropose.creatorDissolveSignature, localTs: localPropose.creatorDissolveTimestamp,
                                serverSig: serverPropose.creatorDissolveSignature, serverTs: serverPropose.creatorDissolveTimestamp, verb: .dissolved, signerKey: creatorKey)
 
-        let updatedPropose = Propose(
-            id: localPropose.id,
-            spaceID: localPropose.spaceID,
-            message: localPropose.message,
-            creatorPublicKey: localPropose.creatorPublicKey,
-            creatorSignature: localPropose.creatorSignature,
-            counterpartyPublicKey: localPropose.counterpartyPublicKey,
-            counterpartySignSignature: cpSign.0,
-            counterpartySignTimestamp: cpSign.1,
-            counterpartyHonorSignature: cpHonor.0,
-            counterpartyHonorTimestamp: cpHonor.1,
-            counterpartyPartSignature: cpPart.0,
-            counterpartyPartTimestamp: cpPart.1,
-            creatorHonorSignature: crHonor.0,
-            creatorHonorTimestamp: crHonor.1,
-            creatorPartSignature: crPart.0,
-            creatorPartTimestamp: crPart.1,
-            creatorDissolveSignature: crDissolve.0,
-            creatorDissolveTimestamp: crDissolve.1,
-            counterpartyDissolveSignature: cpDissolve.0,
-            counterpartyDissolveTimestamp: cpDissolve.1,
-            signatureVersion: localPropose.signatureVersion,
-            createdAt: localPropose.createdAt,
-            updatedAt: Date()
-        )
+        var updatedPropose = localPropose
+        (updatedPropose.counterpartySignSignature, updatedPropose.counterpartySignTimestamp) = cpSign
+        (updatedPropose.counterpartyHonorSignature, updatedPropose.counterpartyHonorTimestamp) = cpHonor
+        (updatedPropose.counterpartyPartSignature, updatedPropose.counterpartyPartTimestamp) = cpPart
+        (updatedPropose.creatorHonorSignature, updatedPropose.creatorHonorTimestamp) = crHonor
+        (updatedPropose.creatorPartSignature, updatedPropose.creatorPartTimestamp) = crPart
+        (updatedPropose.creatorDissolveSignature, updatedPropose.creatorDissolveTimestamp) = crDissolve
+        (updatedPropose.counterpartyDissolveSignature, updatedPropose.counterpartyDissolveTimestamp) = cpDissolve
+        updatedPropose.updatedAt = Date()
 
         try proposeRepository.update(updatedPropose)
         Logger.propose.info("Reflected verified server signatures locally: \(localPropose.id, privacy: .private)")

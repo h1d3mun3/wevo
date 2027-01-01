@@ -61,31 +61,15 @@ extension HonorProposeUseCaseImpl: HonorProposeUseCase {
         let signature = try keychainRepository.signMessage(message, withIdentityId: identity.id)
 
         // Save locally first
-        let updatedPropose = Propose(
-            id: propose.id,
-            spaceID: propose.spaceID,
-            message: propose.message,
-            creatorPublicKey: propose.creatorPublicKey,
-            creatorSignature: propose.creatorSignature,
-            counterpartyPublicKey: propose.counterpartyPublicKey,
-            counterpartySignSignature: propose.counterpartySignSignature,
-            counterpartySignTimestamp: propose.counterpartySignTimestamp,
-            counterpartyHonorSignature: isCreator ? propose.counterpartyHonorSignature : signature,
-            counterpartyHonorTimestamp: isCreator ? propose.counterpartyHonorTimestamp : timestamp,
-            counterpartyPartSignature: propose.counterpartyPartSignature,
-            counterpartyPartTimestamp: propose.counterpartyPartTimestamp,
-            creatorHonorSignature: isCreator ? signature : propose.creatorHonorSignature,
-            creatorHonorTimestamp: isCreator ? timestamp : propose.creatorHonorTimestamp,
-            creatorPartSignature: propose.creatorPartSignature,
-            creatorPartTimestamp: propose.creatorPartTimestamp,
-            creatorDissolveSignature: propose.creatorDissolveSignature,
-            creatorDissolveTimestamp: propose.creatorDissolveTimestamp,
-            counterpartyDissolveSignature: propose.counterpartyDissolveSignature,
-            counterpartyDissolveTimestamp: propose.counterpartyDissolveTimestamp,
-            signatureVersion: propose.signatureVersion,
-            createdAt: propose.createdAt,
-            updatedAt: Date()
-        )
+        var updatedPropose = propose
+        if isCreator {
+            updatedPropose.creatorHonorSignature = signature
+            updatedPropose.creatorHonorTimestamp = timestamp
+        } else {
+            updatedPropose.counterpartyHonorSignature = signature
+            updatedPropose.counterpartyHonorTimestamp = timestamp
+        }
+        updatedPropose.updatedAt = Date()
         try proposeRepository.update(updatedPropose)
         Logger.propose.info("Saved Honor signature locally: \(propose.id, privacy: .private)")
 

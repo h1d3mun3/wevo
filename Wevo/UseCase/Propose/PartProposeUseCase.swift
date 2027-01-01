@@ -62,31 +62,15 @@ extension PartProposeUseCaseImpl: PartProposeUseCase {
         let signature = try keychainRepository.signMessage(message, withIdentityId: identity.id)
 
         // Save locally first
-        let updatedPropose = Propose(
-            id: propose.id,
-            spaceID: propose.spaceID,
-            message: propose.message,
-            creatorPublicKey: propose.creatorPublicKey,
-            creatorSignature: propose.creatorSignature,
-            counterpartyPublicKey: propose.counterpartyPublicKey,
-            counterpartySignSignature: propose.counterpartySignSignature,
-            counterpartySignTimestamp: propose.counterpartySignTimestamp,
-            counterpartyHonorSignature: propose.counterpartyHonorSignature,
-            counterpartyHonorTimestamp: propose.counterpartyHonorTimestamp,
-            counterpartyPartSignature: isCreator ? propose.counterpartyPartSignature : signature,
-            counterpartyPartTimestamp: isCreator ? propose.counterpartyPartTimestamp : timestamp,
-            creatorHonorSignature: propose.creatorHonorSignature,
-            creatorHonorTimestamp: propose.creatorHonorTimestamp,
-            creatorPartSignature: isCreator ? signature : propose.creatorPartSignature,
-            creatorPartTimestamp: isCreator ? timestamp : propose.creatorPartTimestamp,
-            creatorDissolveSignature: propose.creatorDissolveSignature,
-            creatorDissolveTimestamp: propose.creatorDissolveTimestamp,
-            counterpartyDissolveSignature: propose.counterpartyDissolveSignature,
-            counterpartyDissolveTimestamp: propose.counterpartyDissolveTimestamp,
-            signatureVersion: propose.signatureVersion,
-            createdAt: propose.createdAt,
-            updatedAt: Date()
-        )
+        var updatedPropose = propose
+        if isCreator {
+            updatedPropose.creatorPartSignature = signature
+            updatedPropose.creatorPartTimestamp = timestamp
+        } else {
+            updatedPropose.counterpartyPartSignature = signature
+            updatedPropose.counterpartyPartTimestamp = timestamp
+        }
+        updatedPropose.updatedAt = Date()
         try proposeRepository.update(updatedPropose)
         Logger.propose.info("Saved Part signature locally: \(propose.id, privacy: .private)")
 

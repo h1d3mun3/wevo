@@ -66,31 +66,10 @@ extension SignProposeUseCaseImpl: SignProposeUseCase {
         )
 
         // Save locally first
-        let updatedPropose = Propose(
-            id: propose.id,
-            spaceID: propose.spaceID,
-            message: propose.message,
-            creatorPublicKey: propose.creatorPublicKey,
-            creatorSignature: propose.creatorSignature,
-            counterpartyPublicKey: propose.counterpartyPublicKey,
-            counterpartySignSignature: signatureData,
-            counterpartySignTimestamp: signTimestamp,
-            counterpartyHonorSignature: propose.counterpartyHonorSignature,
-            counterpartyHonorTimestamp: propose.counterpartyHonorTimestamp,
-            counterpartyPartSignature: propose.counterpartyPartSignature,
-            counterpartyPartTimestamp: propose.counterpartyPartTimestamp,
-            creatorHonorSignature: propose.creatorHonorSignature,
-            creatorHonorTimestamp: propose.creatorHonorTimestamp,
-            creatorPartSignature: propose.creatorPartSignature,
-            creatorPartTimestamp: propose.creatorPartTimestamp,
-            creatorDissolveSignature: propose.creatorDissolveSignature,
-            creatorDissolveTimestamp: propose.creatorDissolveTimestamp,
-            counterpartyDissolveSignature: propose.counterpartyDissolveSignature,
-            counterpartyDissolveTimestamp: propose.counterpartyDissolveTimestamp,
-            signatureVersion: propose.signatureVersion,
-            createdAt: propose.createdAt,
-            updatedAt: Date()
-        )
+        var updatedPropose = propose
+        updatedPropose.counterpartySignSignature = signatureData
+        updatedPropose.counterpartySignTimestamp = signTimestamp
+        updatedPropose.updatedAt = Date()
 
         do {
             try proposeRepository.update(updatedPropose)
