@@ -11,7 +11,6 @@ import Testing
 /// P-256 records go where every release reads them, and nothing else ever does (Decision 0009).
 /// Uses the repositories as the app puts them together.
 struct RoutingRepositoryTests {
-    nonisolated private static let hasSuite = SignatureSuiteID(rawValue: "mldsa65-v1") != nil
     nonisolated private static let mldsaKeys = SignedMessageV2Vectors.shared.keys.map(\.publicKey)
 
     private let container: ModelContainer
@@ -186,8 +185,7 @@ struct RoutingRepositoryTests {
         guard case .contactNotFound(id) = contactError else { Issue.record("\(String(describing: contactError))"); return }
     }
 
-    @Test(.enabled(if: hasSuite, "Needs the suite of #154"))
-    func testMLDSAProposeIsStoredApart() throws {
+    @Test func testMLDSAProposeIsStoredApart() throws {
         let propose = propose(keys: Self.mldsaKeys, version: 2)
         try proposes.create(propose, spaceID: propose.spaceID)
         try proposes.update(self.propose(id: propose.id, keys: Self.mldsaKeys, version: 2, signature: "sig", isTagged: true))
@@ -263,8 +261,7 @@ struct RoutingRepositoryTests {
         #expect(try contacts.fetchAll().map(\.id) == [old, new])
     }
 
-    @Test(.enabled(if: hasSuite, "Needs the suite of #154"))
-    func testMLDSAContactIsStoredApart() throws {
+    @Test func testMLDSAContactIsStoredApart() throws {
         try contacts.create(Contact(id: UUID(), nickname: "Alice", publicKey: Self.mldsaKeys[0], createdAt: createdAt))
         #expect(try count(ContactSwiftData.self) == 0)
         #expect(try count(TaggedContact.self) == 1)

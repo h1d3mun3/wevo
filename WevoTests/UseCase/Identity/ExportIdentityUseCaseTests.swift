@@ -63,8 +63,8 @@ struct ExportIdentityUseCaseTests {
     }
 
     @Test("Rejects a passphrase shorter than the minimum length")
-    func executeRejectsShortPassphrase() {
-        mockKeychainRepository.getPrivateKeyResult = .make(.p256V1)
+    func executeRejectsShortPassphrase() throws {
+        mockKeychainRepository.getPrivateKeyResult = try .make(.p256V1)
         let useCase = ExportIdentityUseCaseImpl(keychainRepository: mockKeychainRepository)
 
         // 11 chars — one below the 12-char minimum.
@@ -73,10 +73,10 @@ struct ExportIdentityUseCaseTests {
         }
     }
 
-    @Test("Refuses a key that is not P-256 (runs for no suite until a second one is added)",
+    @Test("Refuses a key that is not P-256",
           arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
-    func executeRefusesAnotherSuite(suiteID: SignatureSuiteID) {
-        mockKeychainRepository.getPrivateKeyResult = .make(suiteID)
+    func executeRefusesAnotherSuite(suiteID: SignatureSuiteID) throws {
+        mockKeychainRepository.getPrivateKeyResult = try .make(suiteID)
         let useCase = ExportIdentityUseCaseImpl(keychainRepository: mockKeychainRepository)
 
         #expect(throws: PrivateKeyMaterial.UntaggedStorageError.notP256) {

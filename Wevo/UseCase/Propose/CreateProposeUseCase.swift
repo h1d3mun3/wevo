@@ -17,6 +17,7 @@ struct CreateProposeUseCaseImpl {
     let keychainRepository: KeychainRepository
     let spaceRepository: SpaceRepository
     let proposeRepository: ProposeRepository
+    var servers = ProposeServers()
 
     init(keychainRepository: KeychainRepository, spaceRepository: SpaceRepository, proposeRepository: ProposeRepository) {
         self.keychainRepository = keychainRepository
@@ -91,7 +92,7 @@ extension CreateProposeUseCaseImpl: CreateProposeUseCase {
         )
 
         do {
-            let client = ResilientProposeAPIClient(urls: space.urls)
+            let client = try servers.client(urls: space.urls, for: propose)
             try await client.createPropose(input: input)
             Logger.propose.info("Sent Propose to API: \(proposeID, privacy: .private)")
         } catch {

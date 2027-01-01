@@ -17,7 +17,7 @@ struct KeychainRepositoryTests {
     }
 
     private func makePrivateKey() -> PrivateKeyMaterial {
-        .make(.p256V1)
+        try! .make(.p256V1)
     }
 
     /// Helper to clean up Keychain after tests

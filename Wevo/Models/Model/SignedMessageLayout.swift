@@ -54,6 +54,26 @@ extension Propose {
         }
     }
 
+    /// The suite that a server has to support to hold this propose.
+    ///
+    /// The version is that of the message layout: v1 is for P-256 keys only, and v2 for every later
+    /// suite, so there the creator's key tells which. Never P-256 when that is not clear.
+    var signatureSuiteID: SignatureSuiteID {
+        get throws {
+            switch signatureVersion {
+            case 1:
+                return .p256V1
+            case SignedMessageV2.signatureVersion:
+                guard let id = PublicKeyMaterial(creatorPublicKey)?.suiteID, id != .p256V1 else {
+                    throw SignedMessageLayout.Unsupported.versionDoesNotFitKeys
+                }
+                return id
+            default:
+                throw SignedMessageLayout.Unsupported.unknownVersion
+            }
+        }
+    }
+
     /// Call before making or checking a v1 message for this propose.
     func requireV1Layout() throws {
         guard try signedMessageLayout == .v1 else { throw SignedMessageLayout.Unsupported.notAvailable }

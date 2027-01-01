@@ -19,6 +19,7 @@ enum ResendProposeToServerUseCaseError: Error {
 
 struct ResendProposeToServerUseCaseImpl {
     let apiClient: ProposeAPIClientProtocol?
+    var servers = ProposeServers()
 
     init(apiClient: ProposeAPIClientProtocol? = nil) {
         self.apiClient = apiClient
@@ -50,7 +51,7 @@ extension ResendProposeToServerUseCaseImpl: ResendProposeToServerUseCase {
             createdAt: iso8601String
         )
 
-        let client = apiClient ?? ResilientProposeAPIClient(urls: serverURLs)
+        let client = try apiClient ?? servers.client(urls: serverURLs, for: propose)
         try await client.createPropose(input: input)
 
         Logger.propose.info("Resent Propose to server: \(propose.id, privacy: .private)")

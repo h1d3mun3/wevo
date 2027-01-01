@@ -49,7 +49,7 @@ nonisolated struct PublicKeyMaterial {
         PublicKeyMaterial(publicKey)?.fingerprint ?? String(publicKey.prefix(16)) + "..."
     }
 
-    /// Throws if the signature is malformed.
+    /// False or an error if the signature is malformed.
     func isValidSignature(_ signature: Data, for message: Data) throws -> Bool {
         try suiteID.suite.isValidSignature(signature, for: message, rawPublicKey: rawBytes)
     }
@@ -81,8 +81,8 @@ nonisolated struct PrivateKeyMaterial: Equatable {
         }
     }
 
-    static func make(_ suiteID: SignatureSuiteID) -> PrivateKeyMaterial {
-        PrivateKeyMaterial(suiteID: suiteID, bytes: suiteID.suite.makePrivateKey())
+    static func make(_ suiteID: SignatureSuiteID) throws -> PrivateKeyMaterial {
+        PrivateKeyMaterial(suiteID: suiteID, bytes: try suiteID.suite.makePrivateKey())
     }
 
     /// The public key, as the string that is stored, sent and signed.

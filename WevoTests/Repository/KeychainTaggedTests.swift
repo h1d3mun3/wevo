@@ -97,7 +97,6 @@ struct KeychainTaggedTests {
         #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id) }
     }
 
-    /// Runs for no suite until a second one is added.
     @Test(arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
     func testKeyOfAnotherSuiteThanItsMetadataIsNotUsed(suiteID: SignatureSuiteID) throws {
         let services = makeServices()
@@ -112,6 +111,27 @@ struct KeychainTaggedTests {
             )
             #expect(throws: ReadOnlyRecordError.cannotVerify, "\(other)") { try repo.getPrivateKey(id: id) }
         }
+    }
+
+    /// The two items sync on their own, so the key of another identity can end up beside the metadata.
+    @Test func testKeyThatDoesNotMatchThePublicKeyIsNotUsed() throws {
+        let services = makeServices()
+        let repo = KeychainRepositoryImpl(services: services)
+        let otherID = UUID()
+        defer { try? repo.deleteAllIdentityKeys() }
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: .make(.mldsa65V1))
+        try repo.createIdentity(id: otherID, nickname: "Bob", privateKey: .make(.mldsa65V1))
+        let keys = KeychainItems(service: services.taggedPrivateKey)
+        let message = Data("message".utf8)
+        #expect(throws: Never.self) { try repo.signMessage(message, withIdentityId: id) }
+
+        for item in [try keys.data(id: otherID), Data(#"{"privateKey":"AQID","suite":"mldsa65-v1"}"#.utf8)] {
+            try keys.replace(item, id: id)
+            #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id) }
+            #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.signMessage(message, withIdentityId: id) }
+        }
+        // It can still be shown, and deleted.
+        #expect(try repo.getIdentity(id: id).nickname == "Alice")
     }
 
     @Test func testP256AndTaggedIdentitiesAreListedTogether() throws {

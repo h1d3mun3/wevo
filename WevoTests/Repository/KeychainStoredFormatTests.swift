@@ -166,12 +166,11 @@ extension KeychainRepositoryTests {
         #expect(throws: (any Error).self) { try repo.signMessage(Data("message".utf8), withIdentityId: id) }
     }
 
-    /// Runs for no suite until a second one is added.
     @Test(arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
     func testAnotherSuiteIsStoredAndUsedAsTagged(suiteID: SignatureSuiteID) throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        let key = PrivateKeyMaterial.make(suiteID)
+        let key = try PrivateKeyMaterial.make(suiteID)
         defer { try? repo.deleteIdentityKey(id: id, isTagged: true) }
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)

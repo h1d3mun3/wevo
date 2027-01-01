@@ -25,6 +25,7 @@ enum ResendMissingLocalSignaturesToServerUseCaseError: Error {
 
 struct ResendMissingLocalSignaturesToServerUseCaseImpl {
     let apiClient: ProposeAPIClientProtocol?
+    var servers = ProposeServers()
 
     init(apiClient: ProposeAPIClientProtocol? = nil) {
         self.apiClient = apiClient
@@ -38,7 +39,7 @@ extension ResendMissingLocalSignaturesToServerUseCaseImpl: ResendMissingLocalSig
             throw ResendMissingLocalSignaturesToServerUseCaseError.invalidServerURL
         }
 
-        let client = apiClient ?? ResilientProposeAPIClient(urls: serverURLs)
+        let client = try apiClient ?? servers.client(urls: serverURLs, for: propose)
         let isCreator = identityPublicKey == propose.creatorPublicKey
         let isCounterparty = identityPublicKey == propose.counterpartyPublicKey
 
