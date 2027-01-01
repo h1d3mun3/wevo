@@ -129,7 +129,7 @@ struct Propose: Codable, Identifiable {
     ///
     /// `verify` receives `(signature, signedMessage, signerPublicKey)` and returns validity; the
     /// messages come from `SignedMessage`, as in the import/merge/server-status verifiers.
-    func verifiedLocalStatus(verify: (_ signature: String, _ message: String, _ publicKey: String) -> Bool) -> ProposeStatus {
+    func verifiedLocalStatus(verify: (_ signature: String, _ message: Data, _ publicKey: String) -> Bool) -> ProposeStatus {
         // No signature can be confirmed in a layout this build cannot check.
         guard (try? requireV1Layout()) != nil else { return .proposed }
 

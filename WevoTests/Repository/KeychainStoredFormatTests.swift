@@ -104,9 +104,9 @@ extension KeychainRepositoryTests {
         let metadataItem = try storedItem(service: Self.metadataService, id: id) as NSDictionary
 
         #expect(try privateKey(repo, id: id) == P256KeyVector.privateKey)
-        let signature = try repo.signMessage("message", withIdentityId: id)
-        #expect(try repo.verifySignature(signature, for: "message", withPublicKeyString: publicKey))
-        #expect(try repo.verifySignature(signature, for: "message", withIdentityId: id))
+        let signature = try repo.signMessage(Data("message".utf8), withIdentityId: id)
+        #expect(try repo.verifySignature(signature, for: Data("message".utf8), withPublicKeyString: publicKey))
+        #expect(try repo.verifySignature(signature, for: Data("message".utf8), withIdentityId: id))
         #expect(try repo.getIdentity(id: id).publicKey == publicKey)
         #expect(try repo.getAllIdentities().contains { $0.id == id && $0.publicKey == publicKey })
 
@@ -163,7 +163,7 @@ extension KeychainRepositoryTests {
         )
 
         #expect(try privateKey(repo, id: id) == P256KeyVector.x963PrivateKey)
-        #expect(throws: (any Error).self) { try repo.signMessage("message", withIdentityId: id) }
+        #expect(throws: (any Error).self) { try repo.signMessage(Data("message".utf8), withIdentityId: id) }
     }
 
     /// Runs for no suite until a second one is added.
@@ -182,8 +182,8 @@ extension KeychainRepositoryTests {
         #expect(identity.nickname == "Bob")
         #expect(try identity.publicKey == key.publicKey)
         #expect(!identity.isReadOnly)
-        let signature = try repo.signMessage("message", withIdentityId: id)
-        #expect(try repo.verifySignature(signature, for: "message", withIdentityId: id))
+        let signature = try repo.signMessage(Data("message".utf8), withIdentityId: id)
+        #expect(try repo.verifySignature(signature, for: Data("message".utf8), withIdentityId: id))
         for service in [Self.metadataService, Self.privateKeyService] {
             #expect(throws: KeychainError.itemNotFound) { try KeychainItems(service: service).data(id: id) }
         }

@@ -5,10 +5,10 @@
 
 import Foundation
 
-/// The v1 strings that Propose signatures are computed over. Every signer and verifier builds
-/// them here.
+/// The v1 messages that Propose signatures are computed over, as the UTF-8 bytes of a string. Every
+/// signer and verifier builds them here.
 ///
-/// v1 is frozen: stored signatures must keep verifying and wevo-space builds the same strings,
+/// v1 is frozen: stored signatures must keep verifying and wevo-space builds the same ones,
 /// so the output must not change by a single byte (Decisions 0001 and 0008).
 nonisolated enum SignedMessage {
     /// The operations that follow creation. The raw value is the message prefix.
@@ -23,13 +23,14 @@ nonisolated enum SignedMessage {
         creatorPublicKey: String,
         counterpartyPublicKeys: [String],
         createdAt: Date
-    ) -> String {
-        "proposed."
+    ) -> Data {
+        let string = "proposed."
             + proposeID.uuidString
             + contentHash
             + creatorPublicKey
             + counterpartyPublicKeys.sorted().joined()
             + ProposeAPIClient.iso8601String(from: createdAt)
+        return Data(string.utf8)
     }
 
     /// `verb + "." + proposeId + contentHash + signerPublicKey + timestamp`
@@ -41,7 +42,7 @@ nonisolated enum SignedMessage {
         contentHash: String,
         signerPublicKey: String,
         timestamp: String
-    ) -> String {
-        verb.rawValue + "." + proposeID.uuidString + contentHash + signerPublicKey + timestamp
+    ) -> Data {
+        Data((verb.rawValue + "." + proposeID.uuidString + contentHash + signerPublicKey + timestamp).utf8)
     }
 }

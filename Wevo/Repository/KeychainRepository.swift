@@ -62,8 +62,8 @@ protocol KeychainRepository {
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws
     func deleteAllIdentityKeys() throws
     func migrateKey(id: UUID) throws
-    func signMessage(_ message: String, withIdentityId identityId: UUID) throws -> String
-    func verifySignature(_ signature: String, for message: String, withPublicKeyString publicKeyString: String) throws -> Bool
+    func signMessage(_ message: Data, withIdentityId identityId: UUID) throws -> String
+    func verifySignature(_ signature: String, for message: Data, withPublicKeyString publicKeyString: String) throws -> Bool
 }
 
 /// The `kSecAttrService` names that identities are stored under. Permanent.
@@ -497,22 +497,17 @@ private struct PrivateKeyData: Codable {
 
 extension KeychainRepositoryImpl {
     
-    /// Sign a String using the private key of the specified Identity
+    /// Sign a message using the private key of the specified Identity
     /// - Parameters:
-    ///   - message: The string to sign
+    ///   - message: The bytes to sign
     ///   - identityId: ID of the Identity to use
     /// - Returns: Base64-encoded signature string
-    func signMessage(_ message: String, withIdentityId identityId: UUID) throws -> String {
+    func signMessage(_ message: Data, withIdentityId identityId: UUID) throws -> String {
         // Retrieve the private key
         let privateKey = try getPrivateKey(id: identityId)
 
-        // Convert message to Data
-        guard let messageData = message.data(using: .utf8) else {
-            throw KeychainError.invalidData
-        }
-
         // Generate signature
-        let signature = try privateKey.signature(for: messageData)
+        let signature = try privateKey.signature(for: message)
 
         return signature.base64EncodedString()
     }
@@ -526,20 +521,17 @@ extension KeychainRepositoryImpl {
     }
 
     /// Verify a signature (public key retrieved from Identity ID)
-    func verifySignature(_ signature: String, for message: String, withIdentityId identityId: UUID) throws -> Bool {
+    func verifySignature(_ signature: String, for message: Data, withIdentityId identityId: UUID) throws -> Bool {
         let identity = try getIdentity(id: identityId)
         return try verifySignature(signature, for: message, withPublicKeyString: identity.publicKey)
     }
 
     /// Verify a signature (using a JWK public key string)
-    func verifySignature(_ signature: String, for message: String, withPublicKeyString publicKeyString: String) throws -> Bool {
+    func verifySignature(_ signature: String, for message: Data, withPublicKeyString publicKeyString: String) throws -> Bool {
         guard let signatureData = Data(base64Encoded: signature) else {
             throw KeychainError.invalidData
         }
-        guard let messageData = message.data(using: .utf8) else {
-            throw KeychainError.invalidData
-        }
-        return try verifyCore(signatureData, for: messageData, jwkString: publicKeyString)
+        return try verifyCore(signatureData, for: message, jwkString: publicKeyString)
     }
 }
 

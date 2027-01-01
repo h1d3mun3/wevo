@@ -14,7 +14,7 @@ struct ProposeVerifiedStatusTests {
 
     /// A verifier that accepts a signature only when its value is in `accepted`. (The message and
     /// key arguments are exercised too, but tests key off the signature string for clarity.)
-    private func verifier(accepting accepted: Set<String>) -> (String, String, String) -> Bool {
+    private func verifier(accepting accepted: Set<String>) -> (String, Data, String) -> Bool {
         { sig, _, _ in accepted.contains(sig) }
     }
 

@@ -300,7 +300,7 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
     }
 
     /// Returns true only if the signature is cryptographically valid. Any error (malformed data etc.) is treated as invalid.
-    private func verify(_ signature: String, for message: String, publicKey: String) -> Bool {
+    private func verify(_ signature: String, for message: Data, publicKey: String) -> Bool {
         (try? keychainRepository.verifySignature(signature, for: message, withPublicKeyString: publicKey)) == true
     }
 }
