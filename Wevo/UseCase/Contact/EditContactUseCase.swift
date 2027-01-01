@@ -31,8 +31,13 @@ extension EditContactUseCaseImpl: EditContactUseCase {
         // passes the stored text through when only the name changes.
         let trimmedPublicKey = publicKey.trimmingCharacters(in: .whitespacesAndNewlines)
         let isKeyUnchanged = publicKey == contact.publicKey
-        guard isKeyUnchanged || PublicKeyMaterial.isP256Key(trimmedPublicKey) else {
-            throw ContactPublicKeyError.unusable
+        if !isKeyUnchanged {
+            guard let newSuiteID = PublicKeyMaterial.usableSuiteID(of: trimmedPublicKey) else {
+                throw ContactPublicKeyError.unusable
+            }
+            // The store says which suite it is: a P-256 contact may hold any text as its key.
+            let suiteID = contact.isTagged ? PublicKeyMaterial.usableSuiteID(of: contact.publicKey) : .p256V1
+            guard newSuiteID == suiteID else { throw ContactPublicKeyError.anotherSuite }
         }
 
         let updated = Contact(

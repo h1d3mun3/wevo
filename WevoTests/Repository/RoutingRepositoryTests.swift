@@ -291,4 +291,24 @@ struct RoutingRepositoryTests {
         #expect(try count(ContactSwiftData.self) == 0)
         #expect(try count(TaggedContact.self) == 1)
     }
+
+    @Test func testEditingAnMLDSAContactKeepsItInItsStore() throws {
+        let id = UUID()
+        try contacts.create(Contact(id: id, nickname: "Alice", publicKey: Self.mldsaKeys[0], createdAt: createdAt))
+        let useCase = EditContactUseCaseImpl(
+            contactRepository: contacts, getContactUseCase: GetContactUseCaseImpl(contactRepository: contacts)
+        )
+
+        try useCase.execute(contacts.fetch(by: id), nickname: "Bob", publicKey: Self.mldsaKeys[1])
+        #expect(throws: ContactPublicKeyError.anotherSuite) {
+            try useCase.execute(contacts.fetch(by: id), nickname: "Carol", publicKey: testKey("carol"))
+        }
+
+        let contact = try contacts.fetch(by: id)
+        #expect(contact.nickname == "Bob")
+        #expect(contact.publicKey == Self.mldsaKeys[1])
+        #expect(contact.isTagged && !contact.isReadOnly)
+        #expect(try count(ContactSwiftData.self) == 0)
+        #expect(try count(TaggedContact.self) == 1)
+    }
 }

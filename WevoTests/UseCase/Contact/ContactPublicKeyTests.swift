@@ -28,7 +28,8 @@ struct ContactPublicKeyTests {
     }
 
     private func contact(publicKey: String) -> Contact {
-        Contact(id: UUID(), nickname: "Alice", publicKey: publicKey, createdAt: .now)
+        let isTagged = publicKey.contains("ML-DSA-65")
+        return Contact(id: UUID(), nickname: "Alice", publicKey: publicKey, createdAt: .now, isTagged: isTagged)
     }
 
     private func importedFile(version: Int = 1, publicKey: String) throws -> ContactExportData {
@@ -83,6 +84,9 @@ struct ContactPublicKeyTests {
         #expect(throws: ContactPublicKeyError.unusable) {
             try edit(contact(publicKey: testKey("old")), nickname: "Alice", publicKey: key)
         }
+        #expect(throws: ContactPublicKeyError.unusable) {
+            try edit(contact(publicKey: Self.mldsa), nickname: "Alice", publicKey: key)
+        }
         // Also when the present key is unusable itself.
         #expect(throws: ContactPublicKeyError.unusable) {
             try edit(contact(publicKey: "typed text"), nickname: "Alice", publicKey: key)
@@ -112,11 +116,34 @@ struct ContactPublicKeyTests {
         #expect(!repository.createCalled)
     }
 
+    // MARK: - Another kind of key
+
+    @Test func testMLDSAKeyCanBeReplacedByAnother() throws {
+        let newKey = SignedMessageV2Vectors.shared.keys[1].publicKey
+        try edit(contact(publicKey: Self.mldsa), nickname: "Alice", publicKey: " \(newKey)\n")
+        #expect(repository.updatedContact?.publicKey == newKey)
+        #expect(repository.updatedContact?.isTagged == true)
+    }
+
+    /// The two kinds are stored apart, and a contact stays in its store.
+    @Test(arguments: [
+        (P256KeyVector.jwk, mldsa),
+        (mldsa, P256KeyVector.jwk),
+        // Releases let a key be any text.
+        ("any text", mldsa),
+    ])
+    func testEditAsksForANewContactForAnotherKindOfKey(old: String, new: String) {
+        #expect(throws: ContactPublicKeyError.anotherSuite) {
+            try edit(contact(publicKey: old), nickname: "Alice", publicKey: new)
+        }
+        #expect(!repository.updateCalled)
+    }
+
     // MARK: - Existing contacts
 
     /// The key may be in a stored propose, so changing the name must not touch it, not even its
     /// surrounding whitespace, which an import does not remove.
-    @Test(arguments: unusable + [P256KeyVector.jwk, P256KeyVector.jwk + "\n"])
+    @Test(arguments: unusable + [mldsa, P256KeyVector.jwk, P256KeyVector.jwk + "\n"])
     func testNameOfExistingContactCanBeChangedWithoutTouchingItsKey(key: String) throws {
         let contact = contact(publicKey: key)
 
@@ -140,5 +167,6 @@ struct ContactPublicKeyTests {
 
     @Test func testErrorSaysWhatToDo() {
         #expect(ContactPublicKeyError.unusable.localizedDescription.contains("Share Public Key as Contact"))
+        #expect(ContactPublicKeyError.anotherSuite.localizedDescription.contains("Add a new contact"))
     }
 }
