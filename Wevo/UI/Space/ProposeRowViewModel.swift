@@ -148,7 +148,7 @@ final class ProposeRowViewModel {
         guard !isCheckingServer else { return }
         guard space.urls.hasUsableServerURL else {
             serverStatus = .localOnly
-            syncWithLocalStore()
+            refreshFromLocalStore()
             return
         }
         isCheckingServer = true
@@ -180,7 +180,7 @@ final class ProposeRowViewModel {
             serverStatus = .notFound
         case .failure(is SuiteNotSupportedByServersError):
             serverStatus = .notSupported
-            syncWithLocalStore()
+            refreshFromLocalStore()
         case .failure(let error):
             Logger.propose.warning("Server status check error: \(error, privacy: .public)")
             serverStatus = .error(error.localizedDescription)
@@ -288,14 +288,10 @@ final class ProposeRowViewModel {
         init(_ message: String) { errorDescription = message }
     }
 
-    /// Without a server the store is all there is: re-sync from it, so that a row seeded from a stale
-    /// parent snapshot can't re-enable or mislabel Honor/Part.
-    private func syncWithLocalStore() {
-        if let latest = try? deps.proposeRepository.fetchLatest(of: propose) {
-            propose = latest
-            // Propose content may have changed, so any prepared share export is now stale.
-            shareURL = nil
-        }
+    /// Without a server that can answer, the store is all there is: refresh from it, so that a row
+    /// seeded from a stale parent snapshot can't re-enable or mislabel Honor/Part.
+    private func refreshFromLocalStore() {
+        reloadPropose()
         myHonorSigned = hasLocallyHonored
         myPartSigned = hasLocallyParted
     }
@@ -313,7 +309,7 @@ final class ProposeRowViewModel {
         if let latest = try? deps.proposeRepository.fetchLatest(of: propose) {
             self.propose = latest
         }
-        // The propose content changed, so any prepared share export is now stale.
+        // The propose content may have changed, so any prepared share export is now stale.
         shareURL = nil
     }
 
