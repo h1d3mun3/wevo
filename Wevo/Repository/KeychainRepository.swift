@@ -53,6 +53,13 @@ enum KeychainError: Error, Equatable {
     case restoreFailed
 }
 
+/// A signature that was just made does not belong to the identity it was made for.
+struct OwnSignatureInvalidError: LocalizedError {
+    var errorDescription: String? {
+        "The private key on this device does not belong to this identity, so nothing was signed."
+    }
+}
+
 protocol KeychainRepository {
     func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
     func getAllIdentities() throws -> [Identity]
@@ -69,6 +76,7 @@ protocol KeychainRepository {
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws
     func deleteAllIdentityKeys() throws
     func migrateKey(id: UUID) throws
+    /// Throws `OwnSignatureInvalidError` if the public key of `identity` cannot verify the signature.
     func signMessage(_ message: Data, as identity: Identity) throws -> String
     func verifySignature(_ signature: String, for message: Data, withPublicKeyString publicKeyString: String) throws -> Bool
 }
@@ -573,9 +581,14 @@ extension KeychainRepositoryImpl {
         let privateKey = try getPrivateKey(id: identity.id, isTagged: identity.isTagged)
 
         // Generate signature
-        let signature = try privateKey.signature(for: message)
+        let signature = try privateKey.signature(for: message).base64EncodedString()
 
-        return signature.base64EncodedString()
+        // The key can be another one: it syncs apart from the metadata, and `identity` may have been
+        // read before it was replaced.
+        guard isValidSignature(signature, for: message, publicKey: identity.publicKey) else {
+            throw OwnSignatureInvalidError()
+        }
+        return signature
     }
     
     /// Core signature verification logic (private)
