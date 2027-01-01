@@ -8,8 +8,8 @@
 import Foundation
 
 protocol LoadIdentitiesWithDefaultSelectionUseCase {
-    /// Returns the identities that can be used and the ID that should be selected by default (first identity's ID, or nil if empty)
-    func execute() throws -> ([Identity], UUID?)
+    /// Returns the identities that can be used and the one that should be selected by default (the first, or nil if empty)
+    func execute() throws -> ([Identity], RecordRowID?)
 }
 
 struct LoadIdentitiesWithDefaultSelectionUseCaseImpl {
@@ -21,9 +21,8 @@ struct LoadIdentitiesWithDefaultSelectionUseCaseImpl {
 }
 
 extension LoadIdentitiesWithDefaultSelectionUseCaseImpl: LoadIdentitiesWithDefaultSelectionUseCase {
-    func execute() throws -> ([Identity], UUID?) {
+    func execute() throws -> ([Identity], RecordRowID?) {
         let loadedIdentities = try keychainRepository.getAllIdentities().filter { !$0.isReadOnly }
-        let defaultSelectedID = loadedIdentities.first?.id
-        return (loadedIdentities, defaultSelectedID)
+        return (loadedIdentities, loadedIdentities.first?.rowID)
     }
 }

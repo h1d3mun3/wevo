@@ -22,11 +22,11 @@ struct LoadIdentitiesWithDefaultSelectionUseCaseTests {
         let useCase = LoadIdentitiesWithDefaultSelectionUseCaseImpl(keychainRepository: mockRepository)
 
         // Act
-        let (identities, defaultID) = try useCase.execute()
+        let (identities, defaultRowID) = try useCase.execute()
 
         // Assert
         #expect(identities.count == 2)
-        #expect(defaultID == firstID)
+        #expect(defaultRowID == RecordRowID(id: firstID, isTagged: false))
     }
 
     @Test func testReturnsNilDefaultIDWhenEmpty() throws {
@@ -36,11 +36,11 @@ struct LoadIdentitiesWithDefaultSelectionUseCaseTests {
         let useCase = LoadIdentitiesWithDefaultSelectionUseCaseImpl(keychainRepository: mockRepository)
 
         // Act
-        let (identities, defaultID) = try useCase.execute()
+        let (identities, defaultRowID) = try useCase.execute()
 
         // Assert
         #expect(identities.isEmpty)
-        #expect(defaultID == nil)
+        #expect(defaultRowID == nil)
     }
 
     @Test func testReturnsSingleIdentityWithItsIDAsDefault() throws {
@@ -53,11 +53,11 @@ struct LoadIdentitiesWithDefaultSelectionUseCaseTests {
         let useCase = LoadIdentitiesWithDefaultSelectionUseCaseImpl(keychainRepository: mockRepository)
 
         // Act
-        let (identities, defaultID) = try useCase.execute()
+        let (identities, defaultRowID) = try useCase.execute()
 
         // Assert
         #expect(identities.count == 1)
-        #expect(defaultID == onlyID)
+        #expect(defaultRowID == RecordRowID(id: onlyID, isTagged: false))
     }
 
     @Test func testThrowsWhenRepositoryThrows() throws {

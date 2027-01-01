@@ -184,7 +184,7 @@ struct ContactPickerSheet: View {
                     }
                     .padding()
                 } else {
-                    List(contacts) { contact in
+                    List(contacts, id: \.rowID) { contact in
                         Button {
                             selectedContact = contact
                             dismiss()
@@ -254,7 +254,7 @@ struct IdentityPickerSheet: View {
                     }
                     .padding()
                 } else {
-                    List(identities) { identity in
+                    List(identities, id: \.rowID) { identity in
                         Button {
                             selectedIdentity = identity
                             dismiss()
@@ -269,7 +269,7 @@ struct IdentityPickerSheet: View {
                                         .fontDesign(.monospaced)
                                 }
                                 Spacer()
-                                if identity.id == selectedIdentity?.id {
+                                if identity.rowID == selectedIdentity?.rowID {
                                     Image(systemName: "checkmark")
                                         .foregroundStyle(.tint)
                                 }

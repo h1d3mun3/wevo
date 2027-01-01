@@ -238,6 +238,21 @@ struct KeychainSameIDTests {
         #expect(p256Items.map { try? $0.data(id: id) } == before)
         #expect(try privateKeyItems(isTagged: true).data(id: id) == stored)
     }
+
+    // MARK: - Default identity of a space
+
+    /// A space has only an ID, which means the P-256 one, as in older releases.
+    @Test func testTheDefaultOfASpaceIsTheP256One() throws {
+        defer { try? repo.deleteAllIdentityKeys() }
+        try createBoth()
+        let space = Space(
+            id: UUID(), name: "Space", url: "", defaultIdentityID: id, orderIndex: 0, createdAt: .now, updatedAt: .now
+        )
+
+        let identity = try GetDefaultIdentityForSpaceUseCaseImpl(keychainRepository: repo).execute(space: space)
+
+        #expect(identity?.rowID == RecordRowID(id: id, isTagged: false))
+    }
 }
 
 #endif

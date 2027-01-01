@@ -47,10 +47,10 @@ private struct AddSpaceContent: View {
                         }
                         .padding(.vertical, 4)
                     } else {
-                        Picker("Default Identity", selection: $viewModel.selectedIdentityID) {
-                            Text("None").tag(nil as UUID?)
-                            ForEach(viewModel.identities) { identity in
-                                Text(identity.nickname).tag(identity.id as UUID?)
+                        Picker("Default Identity", selection: $viewModel.selectedRowID) {
+                            Text("None").tag(nil as RecordRowID?)
+                            ForEach(viewModel.identities, id: \.rowID) { identity in
+                                Text(identity.nickname).tag(identity.rowID as RecordRowID?)
                             }
                         }
                     }
