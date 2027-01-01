@@ -151,7 +151,7 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
         let export = try decodeImportData(
             IdentityEncryptedExport.self,
             from: data,
-            supportedVersion: IdentityEncryptedExport.currentVersion,
+            suites: [.p256V1],
             decoder: decoder
         )
         // Bound the untrusted iteration count: prevents a UInt32 overflow trap (crash) and an

@@ -15,14 +15,12 @@ protocol ImportContactFromExportUseCase {
 struct ImportContactFromExportUseCaseImpl: ImportContactFromExportUseCase {
     let contactRepository: ContactRepository
 
-    static let supportedVersion = 1
-
     func readFromFile(url: URL) throws -> ContactExportData {
         let data = try readImportData(from: url)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let export = try decodeImportData(
-            ContactExportData.self, from: data, supportedVersion: Self.supportedVersion, decoder: decoder
+            ContactExportData.self, from: data, suites: [.p256V1], decoder: decoder
         )
         // Validate the untrusted file before it can be stored.
         try requireUsableKey(export)
