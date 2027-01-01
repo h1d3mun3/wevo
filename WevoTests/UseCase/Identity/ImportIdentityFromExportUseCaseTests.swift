@@ -350,10 +350,10 @@ struct ImportIdentityFromExportUseCaseTests {
     }
 
     @Test("readFromFile asks to update for a newer version, even if the rest cannot be decoded", arguments: [
-        #"{"version": 2}"#,
-        #"{"version": 2, "keys": [], "kdf": "new-kdf"}"#,
+        #"{"version": 3}"#,
+        #"{"version": 3, "keys": [], "kdf": "new-kdf"}"#,
         // Carries every legacy field, but declares a newer version.
-        #"{"version": 2, "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#
+        #"{"version": 3, "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#
     ])
     func readFromFileAsksToUpdate(json: String) {
         #expect(throws: ImportFileError.newerVersion) {
@@ -366,6 +366,7 @@ struct ImportIdentityFromExportUseCaseTests {
         "{}",
         #"{"version": 0}"#,
         #"{"version": 1}"#,
+        #"{"version": 2}"#,
         #"{"version": 0, "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#,
         // Legacy fields plus a version key: not the old format, which has none.
         #"{"version": null, "id": "00000000-0000-0000-0000-000000000000", "nickname": "n", "publicKey": "p", "privateKey": "k", "exportedAt": "2026-01-01T00:00:00Z"}"#,

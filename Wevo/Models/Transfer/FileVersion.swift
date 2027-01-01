@@ -17,6 +17,11 @@ extension SignatureSuiteID {
         case .mldsa65V1: 2
         }
     }
+
+    nonisolated init?(fileVersion: Int) {
+        guard let id = Self.allCases.first(where: { $0.fileVersion == fileVersion }) else { return nil }
+        self = id
+    }
 }
 
 extension Propose {

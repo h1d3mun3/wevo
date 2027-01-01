@@ -13,6 +13,8 @@ class MockKeychainRepository: KeychainRepository {
     var createIdentityCalled = false
     var createIdentityCallCount = 0
     var createIdentityError: Error?
+    /// Runs in `createIdentity`, for what changes while it does.
+    var onCreateIdentity: (() throws -> Void)?
     var createdIdentityID: UUID?
     var createdNickname: String?
     var createdPublicKey: String?
@@ -87,6 +89,7 @@ class MockKeychainRepository: KeychainRepository {
         createdPublicKey = publicKey
         createdPrivateKey = privateKey
 
+        try onCreateIdentity?()
         if let error = createIdentityError {
             throw error
         }

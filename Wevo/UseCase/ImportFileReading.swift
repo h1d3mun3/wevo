@@ -52,15 +52,13 @@ private struct ImportVersionHeader: Decodable {
 /// Decodes a versioned `.wevo-*` document, checking `version` before anything else: a newer format
 /// may not fit today's structure, and must still be reported as newer rather than as broken.
 ///
-/// `suites` are those whose files the caller can read. Whether the content is of the suite that the
-/// version stands for is for the caller to check.
+/// Whether the content is of the suite that the version stands for is for the caller to check.
 func decodeImportData<T: Decodable>(
     _ type: T.Type,
     from data: Data,
-    suites: [SignatureSuiteID] = SignatureSuiteID.allCases,
     decoder: JSONDecoder
 ) throws -> T {
-    let supportedVersions = suites.map(\.fileVersion)
+    let supportedVersions = SignatureSuiteID.allCases.map(\.fileVersion)
     do {
         let version = try JSONDecoder().decode(ImportVersionHeader.self, from: data).version
         guard supportedVersions.contains(version) else {

@@ -14,9 +14,9 @@ struct ImportFileReadingTests {
         let text: String
     }
 
-    private func read(version: Int, suites: [SignatureSuiteID] = SignatureSuiteID.allCases) throws -> File {
+    private func read(version: Int) throws -> File {
         let data = try JSONEncoder().encode(File(version: version, text: "text"))
-        return try decodeImportData(File.self, from: data, suites: suites, decoder: JSONDecoder())
+        return try decodeImportData(File.self, from: data, decoder: JSONDecoder())
     }
 
     /// Permanent once released.
@@ -33,7 +33,6 @@ struct ImportFileReadingTests {
 
     @Test func testAsksToUpdateForTheVersionOfALaterSuite() {
         #expect(throws: ImportFileError.newerVersion) { try read(version: 3) }
-        #expect(throws: ImportFileError.newerVersion) { try read(version: 2, suites: [.p256V1]) }
     }
 
     @Test(arguments: [0, -1])
