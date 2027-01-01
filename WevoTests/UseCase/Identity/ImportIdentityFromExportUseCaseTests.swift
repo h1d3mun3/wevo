@@ -99,9 +99,41 @@ struct ImportIdentityFromExportUseCaseTests {
         try ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository)
             .execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: true)
 
-        #expect(mockKeychainRepository.deleteIdentityKeyCalled)
-        #expect(mockKeychainRepository.deletedIdentityID == id)
-        #expect(mockKeychainRepository.createIdentityCalled)
+        #expect(mockKeychainRepository.replacedIdentityID == id)
+        #expect(mockKeychainRepository.replacedNickname == "New Key")
+        #expect(!mockKeychainRepository.deleteIdentityKeyCalled)
+        #expect(!mockKeychainRepository.createIdentityCalled)
+    }
+
+    @Test("A failed replacement tells the user what state the identity is in", arguments: [false, true])
+    func executeReportsAFailedReplacement(restoreFailed: Bool) throws {
+        let id = UUID()
+        mockKeychainRepository.getAllIdentitiesResult = [Identity(id: id, nickname: "Old Key", publicKey: "OldPublicKey")]
+        mockKeychainRepository.replaceIdentityError = restoreFailed
+            ? KeychainError.restoreFailed : KeychainError.unhandledError(status: errSecNotAvailable)
+        let (export, _) = try Self.makeEncryptedExport(id: id, passphrase: "pass1234abcd")
+
+        let expected: ImportIdentityFromExportUseCaseError = restoreFailed ? .replacementIncomplete : .replacementFailed
+        #expect(throws: expected) {
+            try ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository)
+                .execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: true)
+        }
+    }
+
+    @Test("A private key without metadata is only overwritten when confirmed")
+    func executeAsksBeforeOverwritingALonePrivateKey() throws {
+        mockKeychainRepository.hasUntaggedPrivateKeyResult = true
+        let (export, _) = try Self.makeEncryptedExport(passphrase: "pass1234abcd")
+        let useCase = ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository)
+
+        #expect(throws: ImportIdentityFromExportUseCaseError.identityAlreadyExists) {
+            try useCase.execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: false)
+        }
+        #expect(mockKeychainRepository.replacedIdentityID == nil)
+
+        try useCase.execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: true)
+        #expect(mockKeychainRepository.replacedIdentityID == export.id)
+        #expect(!mockKeychainRepository.createIdentityCalled)
     }
 
     @Test("Throws identityAlreadyExists (and does not overwrite) when one exists and overwrite is not confirmed")
@@ -117,10 +149,11 @@ struct ImportIdentityFromExportUseCaseTests {
         // The existing identity must remain untouched when overwrite is not confirmed.
         #expect(!mockKeychainRepository.deleteIdentityKeyCalled)
         #expect(!mockKeychainRepository.createIdentityCalled)
+        #expect(mockKeychainRepository.replacedIdentityID == nil)
     }
 
     /// The file holds a P-256 key, which cannot be stored under an ID that a tagged identity has, so
-    /// replacing would delete keys and then fail.
+    /// no replacement is possible.
     @Test("An identity of another suite is never replaced", arguments: [false, true], [false, true])
     func executeRefusesToReplaceATaggedIdentity(isReadOnly: Bool, alsoP256: Bool) throws {
         let id = UUID()
@@ -135,7 +168,7 @@ struct ImportIdentityFromExportUseCaseTests {
                     .execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: confirmed)
             }
         }
-        #expect(!mockKeychainRepository.deleteIdentityKeyCalled)
+        #expect(mockKeychainRepository.replacedIdentityID == nil)
         #expect(!mockKeychainRepository.createIdentityCalled)
     }
 

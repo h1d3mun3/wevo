@@ -17,6 +17,13 @@ class MockKeychainRepository: KeychainRepository {
     var createdNickname: String?
     var createdPrivateKey: PrivateKeyMaterial?
 
+    // MARK: - replaceIdentity
+    var hasUntaggedPrivateKeyResult = false
+    var replaceIdentityError: Error?
+    var replacedIdentityID: UUID?
+    var replacedNickname: String?
+    var replacedPrivateKey: PrivateKeyMaterial?
+
     // MARK: - getAllIdentities
     var getAllIdentitiesResult: [Identity] = []
     var getAllIdentitiesError: Error?
@@ -74,6 +81,20 @@ class MockKeychainRepository: KeychainRepository {
         createdPrivateKey = privateKey
 
         if let error = createIdentityError {
+            throw error
+        }
+    }
+
+    func hasUntaggedPrivateKey(id: UUID) throws -> Bool {
+        hasUntaggedPrivateKeyResult
+    }
+
+    func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
+        replacedIdentityID = id
+        replacedNickname = nickname
+        replacedPrivateKey = privateKey
+
+        if let error = replaceIdentityError {
             throw error
         }
     }
