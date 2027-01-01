@@ -33,10 +33,10 @@ struct ExportIdentityUseCaseImpl: ExportIdentityUseCase {
               storedKey == PublicKeyMaterial(identity.publicKey) else {
             throw ExportIdentityUseCaseError.privateKeyMismatch
         }
-        let (salt, sealed) = try IdentityExportCrypto.encrypt(privateKey.untaggedP256Bytes, passphrase: passphrase)
+        let (salt, sealed) = try IdentityExportCrypto.encrypt(privateKey.bytes, passphrase: passphrase)
 
         let export = IdentityEncryptedExport(
-            version: IdentityEncryptedExport.currentVersion,
+            version: privateKey.suiteID.fileVersion,
             id: identity.id,
             nickname: identity.nickname,
             publicKey: identity.publicKey,

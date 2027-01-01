@@ -36,7 +36,7 @@ struct ExportIdentityUseCaseTests {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let export = try decoder.decode(IdentityEncryptedExport.self, from: data)
-        #expect(export.version == IdentityEncryptedExport.currentVersion)
+        #expect(export.version == 1)
         #expect(export.id == identity.id)
         #expect(export.publicKey == identity.publicKey)
 
@@ -75,15 +75,30 @@ struct ExportIdentityUseCaseTests {
         }
     }
 
-    @Test("Refuses a key that is not P-256",
-          arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
-    func executeRefusesAnotherSuite(suiteID: SignatureSuiteID) throws {
-        let identity = try identity(with: .make(suiteID))
-        let useCase = ExportIdentityUseCaseImpl(keychainRepository: mockKeychainRepository)
+    /// The names and the encrypted bytes are permanent, and version 1 files are read by every release.
+    @Test("The version stands for the kind of key", arguments: [(SignatureSuiteID.p256V1, 1, 32), (.mldsa65V1, 2, 64)])
+    func executeWritesTheVersionOfTheSuite(suiteID: SignatureSuiteID, version: Int, keyLength: Int) throws {
+        let key = try PrivateKeyMaterial.make(suiteID)
+        let identity = try identity(with: key)
 
-        #expect(throws: PrivateKeyMaterial.UntaggedStorageError.notP256) {
-            _ = try useCase.execute(identity: identity, passphrase: "correct-horse-battery")
-        }
+        let url = try ExportIdentityUseCaseImpl(keychainRepository: mockKeychainRepository)
+            .execute(identity: identity, passphrase: "correct-horse-battery")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let file = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        #expect(Set(file.keys) == [
+            "version", "id", "nickname", "publicKey", "exportedAt", "kdf", "iterations", "salt", "sealed",
+        ])
+        #expect(file["version"] as? Int == version)
+        #expect(file["publicKey"] as? String == identity.publicKey)
+        #expect(file["kdf"] as? String == "PBKDF2-SHA256")
+        let sealed = try #require(file["sealed"] as? String), salt = try #require(file["salt"] as? String)
+        let decrypted = try IdentityExportCrypto.decrypt(
+            sealed: #require(Data(base64Encoded: sealed)), salt: #require(Data(base64Encoded: salt)),
+            iterations: #require(file["iterations"] as? Int), passphrase: "correct-horse-battery"
+        )
+        #expect(decrypted == key.bytes)
+        #expect(decrypted.count == keyLength)
     }
 
     /// The metadata and the private key sync on their own.

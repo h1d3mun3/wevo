@@ -79,9 +79,9 @@ nonisolated struct PrivateKeyMaterial: Equatable {
         }
     }
 
-    /// The bytes for a place that has no room for the suite and is read as P-256: the existing
-    /// Keychain service and version 1 identity files. Always use this to write there, so that a key
-    /// of another suite can never be stored as if it were a P-256 key.
+    /// The bytes for the existing Keychain service, which has no room for the suite and is read as
+    /// P-256. Always use this to write there, so that a key of another suite can never be stored as if
+    /// it were a P-256 key.
     var untaggedP256Bytes: Data {
         get throws {
             guard suiteID == .p256V1 else { throw UntaggedStorageError.notP256 }

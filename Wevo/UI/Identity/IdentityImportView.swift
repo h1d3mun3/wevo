@@ -96,7 +96,7 @@ struct IdentityImportView: View {
 
 #Preview("Identity Import") {
     let exportData = IdentityEncryptedExport(
-        version: IdentityEncryptedExport.currentVersion,
+        version: SignatureSuiteID.p256V1.fileVersion,
         id: UUID(),
         nickname: "Preview Key",
         publicKey: "PreviewPublicKey",

@@ -25,6 +25,5 @@ struct IdentityEncryptedExport: Codable {
     let salt: String      // base64
     let sealed: String    // base64 of AES-GCM combined box (nonce + ciphertext + tag)
 
-    static let currentVersion = 1
     static let kdfName = "PBKDF2-SHA256"
 }

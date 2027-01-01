@@ -26,7 +26,7 @@ struct ImportIdentityFromExportUseCaseTests {
         // verifies the decrypted key against this field); fall back for deliberately-invalid keys.
         let pubJWK = publicKey ?? (try? P256.Signing.PrivateKey(rawRepresentation: priv).publicKey.jwkString) ?? "PK"
         let export = IdentityEncryptedExport(
-            version: IdentityEncryptedExport.currentVersion,
+            version: 1,
             id: id,
             nickname: nickname,
             publicKey: pubJWK,
@@ -214,7 +214,7 @@ struct ImportIdentityFromExportUseCaseTests {
 
         let read = try ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository).readFromFile(url: url)
         #expect(read.id == export.id)
-        #expect(read.version == IdentityEncryptedExport.currentVersion)
+        #expect(read.version == 1)
     }
 
     @Test("Rejects when the decrypted key does not match the stated publicKey")

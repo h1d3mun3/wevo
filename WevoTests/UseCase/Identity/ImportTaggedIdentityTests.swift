@@ -151,6 +151,25 @@ struct ImportTaggedIdentityOverExistingTests {
         #expect(throws: Never.self) { try repo.signMessage(Data("message".utf8), as: identity) }
     }
 
+    /// From one device to another, with the real export.
+    @Test func testAnExportedIdentityCanBeImported() throws {
+        defer { try? repo.deleteAllIdentityKeys() }
+        try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
+        let url = try ExportIdentityUseCaseImpl(keychainRepository: repo)
+            .execute(identity: repo.getIdentity(id: id), passphrase: TaggedIdentityFile.passphrase)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try repo.deleteAllIdentityKeys()
+
+        let useCase = ImportIdentityFromExportUseCaseImpl(keychainRepository: repo)
+        try useCase.execute(
+            exportData: useCase.readFromFile(url: url), passphrase: TaggedIdentityFile.passphrase, overwriteConfirmed: false
+        )
+
+        try expectUsable()
+        #expect(throws: KeychainError.itemNotFound) { try allItems[0].data(id: id) }
+        #expect(throws: KeychainError.itemNotFound) { try allItems[1].data(id: id) }
+    }
+
     /// The other direction is in `KeychainSameIDTests`. Either item alone counts: the other may still
     /// have to sync. It counts too if it cannot be read.
     @Test(arguments: [[0, 1], [0], [1]], [false, true])
