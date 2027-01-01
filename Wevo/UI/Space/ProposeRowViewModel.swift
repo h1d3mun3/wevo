@@ -148,15 +148,7 @@ final class ProposeRowViewModel {
         guard !isCheckingServer else { return }
         guard space.urls.hasUsableServerURL else {
             serverStatus = .localOnly
-            // Local-only mode has no server backstop: re-sync from the local store so a row
-            // seeded from a stale parent snapshot can't re-enable or mislabel Honor/Part.
-            if let latest = try? deps.proposeRepository.fetchLatest(of: propose) {
-                propose = latest
-                // Propose content may have changed, so any prepared share export is now stale.
-                shareURL = nil
-            }
-            myHonorSigned = hasLocallyHonored
-            myPartSigned = hasLocallyParted
+            syncWithLocalStore()
             return
         }
         isCheckingServer = true
@@ -186,6 +178,9 @@ final class ProposeRowViewModel {
         case .failure(CheckProposeServerStatusUseCaseError.proposeNotFound):
             Logger.propose.info("Propose not found on server: \(self.propose.id, privacy: .private)")
             serverStatus = .notFound
+        case .failure(is SuiteNotSupportedByServersError):
+            serverStatus = .notSupported
+            syncWithLocalStore()
         case .failure(let error):
             Logger.propose.warning("Server status check error: \(error, privacy: .public)")
             serverStatus = .error(error.localizedDescription)
@@ -224,10 +219,13 @@ final class ProposeRowViewModel {
         await performAction(state: \.signState, label: "Sign") {
             let useCase = SignProposeUseCaseImpl(
                 keychainRepository: deps.keychainRepository,
-                proposeRepository: deps.proposeRepository
+                proposeRepository: deps.proposeRepository,
+                apiClient: apiClient
             )
             do {
-                try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+                try await allowingUnsupportedServers {
+                    try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+                }
             } catch SignProposeUseCaseError.notCounterparty {
                 throw ActionError("This identity is not the Counterparty")
             }
@@ -240,9 +238,12 @@ final class ProposeRowViewModel {
         await performAction(state: \.dissolveState, label: "Dissolve") {
             let useCase = DissolveProposeUseCaseImpl(
                 keychainRepository: deps.keychainRepository,
-                proposeRepository: deps.proposeRepository
+                proposeRepository: deps.proposeRepository,
+                apiClient: apiClient
             )
-            try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+            try await allowingUnsupportedServers {
+                try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+            }
             reloadPropose()
             pendingServerUpdate = nil
         }
@@ -252,9 +253,12 @@ final class ProposeRowViewModel {
         await performAction(state: \.honorState, label: "Honor") {
             let useCase = HonorProposeUseCaseImpl(
                 keychainRepository: deps.keychainRepository,
-                proposeRepository: deps.proposeRepository
+                proposeRepository: deps.proposeRepository,
+                apiClient: apiClient
             )
-            try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+            try await allowingUnsupportedServers {
+                try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+            }
             reloadPropose()
             pendingServerUpdate = nil
             myHonorSigned = true
@@ -265,9 +269,12 @@ final class ProposeRowViewModel {
         await performAction(state: \.partState, label: "Part") {
             let useCase = PartProposeUseCaseImpl(
                 keychainRepository: deps.keychainRepository,
-                proposeRepository: deps.proposeRepository
+                proposeRepository: deps.proposeRepository,
+                apiClient: apiClient
             )
-            try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+            try await allowingUnsupportedServers {
+                try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+            }
             reloadPropose()
             pendingServerUpdate = nil
             myPartSigned = true
@@ -279,6 +286,27 @@ final class ProposeRowViewModel {
     private struct ActionError: LocalizedError {
         let errorDescription: String?
         init(_ message: String) { errorDescription = message }
+    }
+
+    /// Without a server the store is all there is: re-sync from it, so that a row seeded from a stale
+    /// parent snapshot can't re-enable or mislabel Honor/Part.
+    private func syncWithLocalStore() {
+        if let latest = try? deps.proposeRepository.fetchLatest(of: propose) {
+            propose = latest
+            // Propose content may have changed, so any prepared share export is now stale.
+            shareURL = nil
+        }
+        myHonorSigned = hasLocallyHonored
+        myPartSigned = hasLocallyParted
+    }
+
+    /// The signature is saved before it is sent, so without a server to send it to nothing failed.
+    private func allowingUnsupportedServers(_ action: () async throws -> Void) async throws {
+        do {
+            try await action()
+        } catch is SuiteNotSupportedByServersError {
+            serverStatus = .notSupported
+        }
     }
 
     private func reloadPropose() {

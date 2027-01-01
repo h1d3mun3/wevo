@@ -210,8 +210,8 @@ private struct ProposeRowContent: View {
                 }
             }
             .buttonStyle(.borderless)
-            .disabled(viewModel.resendState == .running || viewModel.serverStatus == .exists || viewModel.serverStatus == .localOnly)
-            .opacity((viewModel.resendState == .running || viewModel.serverStatus == .exists || viewModel.serverStatus == .localOnly) ? 0.5 : 1.0)
+            .disabled(viewModel.resendState == .running || !viewModel.serverStatus.canResend)
+            .opacity((viewModel.resendState == .running || !viewModel.serverStatus.canResend) ? 0.5 : 1.0)
 
             if let url = viewModel.shareURL {
                 ShareLink(item: url) {

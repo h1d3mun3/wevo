@@ -565,6 +565,81 @@ struct ProposeRowViewModelTests {
         #expect(vm.isCheckingServer == false)
     }
 
+    // MARK: - No server supports the suite
+
+    @Test func testNoSupportingServerIsNotAnError() async throws {
+        let deps = MockDependencyContainer()
+        let proposes = MockProposeRepository()
+        deps.proposeRepository = proposes
+        let api = MockProposeAPIClient()
+        let me = Identity(id: UUID(), nickname: "Me", publicKey: testKey("counterpartyPubKey"))
+        let stored = makePropose(counterpartySignSignature: "sig", counterpartyHonorSignature: "honor")
+        proposes.fetchByIDResult = stored
+        api.getProposeError = SuiteNotSupportedByServersError()
+        let vm = ProposeRowViewModel(propose: stored, space: makeSpace(), deps: deps, apiClient: api)
+        vm.defaultIdentity = me
+
+        await vm.checkServerStatus()
+        #expect(vm.serverStatus == .notSupported)
+        #expect(!vm.serverStatus.canResend)
+        #expect(vm.myHonorSigned)
+
+        // One that could not be reached may support it.
+        api.getProposeError = URLError(.cannotConnectToHost)
+        await vm.checkServerStatus()
+        guard case .error = vm.serverStatus else {
+            Issue.record("\(vm.serverStatus)")
+            return
+        }
+        #expect(vm.serverStatus.canResend)
+    }
+
+    enum Action: CaseIterable {
+        case sign, honor, part, dissolve
+    }
+
+    /// The signature is on this device, so the action succeeded.
+    @Test(arguments: Action.allCases)
+    func testActingWithoutASupportingServerSucceeds(action: Action) async {
+        let deps = MockDependencyContainer()
+        let proposes = MockProposeRepository(), keychain = MockKeychainRepository(), api = MockProposeAPIClient()
+        deps.proposeRepository = proposes
+        deps.keychainRepository = keychain
+        let me = Identity(id: UUID(), nickname: "Me", publicKey: testKey("counterpartyPubKey"))
+        keychain.getIdentityResult = me
+        let isSigned = action == .honor || action == .part
+        let propose = makePropose(counterpartySignSignature: isSigned ? "sig" : nil)
+        proposes.fetchByIDResult = propose
+        let error = SuiteNotSupportedByServersError()
+        (api.signProposeError, api.honorProposeerror) = (error, error)
+        (api.partProposeerror, api.dissolveProposeerror) = (error, error)
+        let vm = ProposeRowViewModel(propose: propose, space: makeSpace(), deps: deps, apiClient: api)
+
+        let state: () -> AsyncOperationState = {
+            switch action {
+            case .sign: vm.signState
+            case .honor: vm.honorState
+            case .part: vm.partState
+            case .dissolve: vm.dissolveState
+            }
+        }
+        let acting = Task {
+            switch action {
+            case .sign: await vm.signPropose(with: me)
+            case .honor: await vm.honorPropose(with: me)
+            case .part: await vm.partPropose(with: me)
+            case .dissolve: await vm.dissolvePropose(with: me)
+            }
+        }
+        while state() == .idle || state() == .running { await Task.yield() }
+        #expect(state() == .succeeded)
+        #expect(vm.serverStatus == .notSupported)
+        #expect(proposes.updateCalled)
+        #expect(vm.myHonorSigned == (action == .honor))
+        #expect(vm.myPartSigned == (action == .part))
+        acting.cancel()
+    }
+
     // MARK: - Stale share invalidation (BUG2)
 
     @Test func testAcceptServerProposeClearsStaleShareURL() async {
