@@ -446,7 +446,10 @@ final class KeychainRepositoryImpl: KeychainRepository {
             guard key.suite == metadata.suite, let suiteID = SignatureSuiteID(tag: key.suite, publicKeys: []) else {
                 throw ReadOnlyRecordError.cannotVerify
             }
-            return PrivateKeyMaterial(suiteID: suiteID, bytes: key.privateKey)
+            let material = PrivateKeyMaterial(suiteID: suiteID, bytes: key.privateKey)
+            // Nobody could verify what it signs as this identity.
+            guard (try? material.publicKey) == metadata.publicKey else { throw ReadOnlyRecordError.cannotVerify }
+            return material
         }
     }
 
