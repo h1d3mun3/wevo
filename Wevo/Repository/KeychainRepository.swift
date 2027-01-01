@@ -63,7 +63,6 @@ struct OwnSignatureInvalidError: LocalizedError {
 protocol KeychainRepository {
     func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
     func getAllIdentities() throws -> [Identity]
-    func getIdentity(id: UUID) throws -> Identity
     /// The identities with this ID, at most one in each store: sync can bring the two together.
     func getIdentities(id: UUID) throws -> (p256: Identity?, tagged: Identity?)
     func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial
@@ -417,15 +416,6 @@ final class KeychainRepositoryImpl: KeychainRepository {
         return try decoder.decode(IdentityMetadataKeychainItem.self, from: data)
     }
 
-    func getIdentity(id: UUID) throws -> Identity {
-        do {
-            let metadata = try getIdentityMetadata(id: id)
-            return Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey)
-        } catch KeychainError.itemNotFound {
-            return taggedIdentity(id: id, data: try taggedMetadataItems.data(id: id))
-        }
-    }
-
     func getIdentities(id: UUID) throws -> (p256: Identity?, tagged: Identity?) {
         var identities: (p256: Identity?, tagged: Identity?)
         do {
@@ -604,12 +594,6 @@ extension KeychainRepositoryImpl {
             throw KeychainError.invalidData
         }
         return try publicKey.isValidSignature(signatureData, for: messageData)
-    }
-
-    /// Verify a signature (public key retrieved from Identity ID)
-    func verifySignature(_ signature: String, for message: Data, withIdentityId identityId: UUID) throws -> Bool {
-        let identity = try getIdentity(id: identityId)
-        return try verifySignature(signature, for: message, withPublicKeyString: identity.publicKey)
     }
 
     /// Verify a signature (using a JWK public key string)

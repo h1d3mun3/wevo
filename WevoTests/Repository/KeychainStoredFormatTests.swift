@@ -106,7 +106,6 @@ extension KeychainRepositoryTests {
         #expect(try privateKey(repo, id: id) == P256KeyVector.privateKey)
         let signature = try repo.signMessage(Data("message".utf8), as: repo.getIdentity(id: id))
         #expect(try repo.verifySignature(signature, for: Data("message".utf8), withPublicKeyString: publicKey))
-        #expect(try repo.verifySignature(signature, for: Data("message".utf8), withIdentityId: id))
         #expect(try repo.getIdentity(id: id).publicKey == publicKey)
         #expect(try repo.getAllIdentities().contains { $0.id == id && $0.publicKey == publicKey })
 
@@ -182,7 +181,7 @@ extension KeychainRepositoryTests {
         #expect(try identity.publicKey == key.publicKey)
         #expect(!identity.isReadOnly)
         let signature = try repo.signMessage(Data("message".utf8), as: repo.getIdentity(id: id))
-        #expect(try repo.verifySignature(signature, for: Data("message".utf8), withIdentityId: id))
+        #expect(try repo.verifySignature(signature, for: Data("message".utf8), withPublicKeyString: identity.publicKey))
         for service in [Self.metadataService, Self.privateKeyService] {
             #expect(throws: KeychainError.itemNotFound) { try KeychainItems(service: service).data(id: id) }
         }

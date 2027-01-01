@@ -35,10 +35,6 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.getAllIdentities()
     }
 
-    func getIdentity(id: UUID) throws -> Identity {
-        try base.getIdentity(id: id)
-    }
-
     func getIdentities(id: UUID) throws -> (p256: Identity?, tagged: Identity?) {
         try base.getIdentities(id: id)
     }

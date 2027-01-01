@@ -29,11 +29,6 @@ class MockKeychainRepository: KeychainRepository {
     var getAllIdentitiesResult: [Identity] = []
     var getAllIdentitiesError: Error?
 
-    // MARK: - getIdentity
-    var getIdentityResult: Identity?
-    var getIdentityError: Error?
-    var getIdentityCalledWithID: UUID?
-
     // MARK: - getPrivateKey
     var getPrivateKeyResult: PrivateKeyMaterial?
     var getPrivateKeyError: Error?
@@ -113,17 +108,6 @@ class MockKeychainRepository: KeychainRepository {
             throw error
         }
         return getAllIdentitiesResult
-    }
-
-    func getIdentity(id: UUID) throws -> Identity {
-        getIdentityCalledWithID = id
-        if let error = getIdentityError {
-            throw error
-        }
-        guard let result = getIdentityResult else {
-            throw KeychainError.itemNotFound
-        }
-        return result
     }
 
     /// Answers from `getAllIdentitiesResult`.
