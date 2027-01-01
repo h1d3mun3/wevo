@@ -594,6 +594,41 @@ struct ProposeRowViewModelTests {
         #expect(vm.serverStatus.canResend)
     }
 
+    /// The banners offer to send to, or take from, a server. Without one there is nothing to act on.
+    @Test(arguments: [false, true])
+    func testBannersAreDroppedWithoutAServerToUse(isLocalOnly: Bool) async {
+        let api = MockProposeAPIClient()
+        api.getProposeError = SuiteNotSupportedByServersError()
+        let propose = makePropose()
+        let space = isLocalOnly
+            ? Space(id: propose.spaceID, name: "Local", urls: [], defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
+            : makeSpace()
+        let vm = ProposeRowViewModel(propose: propose, space: space, deps: MockDependencyContainer(), apiClient: api)
+        vm.pendingServerUpdate = makeHashedPropose(for: propose)
+        vm.pendingLocalResend = true
+
+        await vm.checkServerStatus()
+
+        #expect(vm.serverStatus == (isLocalOnly ? .localOnly : .notSupported))
+        #expect(vm.pendingServerUpdate == nil)
+        #expect(!vm.pendingLocalResend)
+    }
+
+    /// The server may answer the next time.
+    @Test func testBannersAreKeptWhenTheServerCannotBeReached() async {
+        let api = MockProposeAPIClient()
+        api.getProposeError = URLError(.cannotConnectToHost)
+        let propose = makePropose()
+        let vm = ProposeRowViewModel(propose: propose, space: makeSpace(), deps: MockDependencyContainer(), apiClient: api)
+        vm.pendingServerUpdate = makeHashedPropose(for: propose)
+        vm.pendingLocalResend = true
+
+        await vm.checkServerStatus()
+
+        #expect(vm.pendingServerUpdate != nil)
+        #expect(vm.pendingLocalResend)
+    }
+
     enum Action: CaseIterable {
         case sign, honor, part, dissolve
     }
@@ -615,6 +650,8 @@ struct ProposeRowViewModelTests {
         (api.partProposeerror, api.dissolveProposeerror) = (error, error)
         let vm = ProposeRowViewModel(propose: propose, space: makeSpace(), deps: deps, apiClient: api)
 
+        vm.pendingLocalResend = true
+
         let state: () -> AsyncOperationState = {
             switch action {
             case .sign: vm.signState
@@ -634,6 +671,7 @@ struct ProposeRowViewModelTests {
         while state() == .idle || state() == .running { await Task.yield() }
         #expect(state() == .succeeded)
         #expect(vm.serverStatus == .notSupported)
+        #expect(!vm.pendingLocalResend)
         #expect(proposes.updateCalled)
         #expect(vm.myHonorSigned == (action == .honor))
         #expect(vm.myPartSigned == (action == .part))

@@ -289,8 +289,11 @@ final class ProposeRowViewModel {
     }
 
     /// Without a server that can answer, the store is all there is: refresh from it, so that a row
-    /// seeded from a stale parent snapshot can't re-enable or mislabel Honor/Part.
+    /// seeded from a stale parent snapshot can't re-enable or mislabel Honor/Part. The banners of an
+    /// earlier check go too: they offer to exchange signatures with a server.
     private func refreshFromLocalStore() {
+        pendingServerUpdate = nil
+        pendingLocalResend = false
         reloadPropose()
         myHonorSigned = hasLocallyHonored
         myPartSigned = hasLocallyParted
@@ -302,6 +305,8 @@ final class ProposeRowViewModel {
             try await action()
         } catch is SuiteNotSupportedByServersError {
             serverStatus = .notSupported
+            // There is no server to resend to. Each action drops the server's update itself.
+            pendingLocalResend = false
         }
     }
 
