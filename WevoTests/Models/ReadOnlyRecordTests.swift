@@ -154,9 +154,9 @@ struct ReadOnlyRecordTests {
         #expect(!contacts.updateCalled)
     }
 
-    @Test func testIdentityCannotBeExported() {
+    @Test func testIdentityCannotBeExported() throws {
         let keychain = MockKeychainRepository()
-        keychain.getPrivateKeyResult = .make(.p256V1)
+        keychain.getPrivateKeyResult = try .make(.p256V1)
         let identity = Identity(id: UUID(), nickname: "Me", publicKey: creatorKey, isReadOnly: true)
 
         #expect(throws: ReadOnlyRecordError.cannotVerify) {

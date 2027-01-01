@@ -15,7 +15,7 @@ import Testing
 struct KeychainReplaceTests {
     private let services = KeychainServices(prefix: "WevoTests.\(UUID().uuidString)")
     private let passphrase = "pass1234abcd"
-    private let oldKey = PrivateKeyMaterial.make(.p256V1)
+    private let oldKey = try! PrivateKeyMaterial.make(.p256V1)
 
     /// Refuses to add or update the items of one service.
     private func failingWrites(_ service: String) -> KeychainWrites {

@@ -25,7 +25,7 @@ extension CreateIdentityUseCaseImpl: CreateIdentityUseCase {
         // Generate a key pair. Note: this is a software key stored as raw bytes in the
         // Keychain (exportable for the .wevo-identity portability feature) — it is NOT a Secure
         // Enclave key, which cannot be exported.
-        let privateKey = PrivateKeyMaterial.make(.p256V1)
+        let privateKey = try PrivateKeyMaterial.make(.p256V1)
         
         // Save to Keychain
         let id = UUID()

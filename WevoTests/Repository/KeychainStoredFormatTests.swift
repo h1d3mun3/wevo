@@ -171,7 +171,7 @@ extension KeychainRepositoryTests {
     func testAnotherSuiteIsStoredAndUsedAsTagged(suiteID: SignatureSuiteID) throws {
         let repo = KeychainRepositoryImpl()
         let id = UUID()
-        let key = PrivateKeyMaterial.make(suiteID)
+        let key = try PrivateKeyMaterial.make(suiteID)
         defer { try? repo.deleteIdentityKey(id: id, isTagged: true) }
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)

@@ -43,11 +43,11 @@ struct P256SignatureSuiteTests {
     }
 
     @Test func testSignsWithAKeyItMade() throws {
-        let key = PrivateKeyMaterial.make(.p256V1)
+        let key = try PrivateKeyMaterial.make(.p256V1)
         #expect(key.bytes.count == 32)
         let publicKey = try #require(PublicKeyMaterial(try key.publicKey))
         #expect(try publicKey.isValidSignature(key.signature(for: message), for: message))
-        #expect(key != .make(.p256V1))
+        #expect(try key != .make(.p256V1))
     }
 
     @Test(arguments: [Data(), Data(repeating: 1, count: 16), P256KeyVector.x963PrivateKey])

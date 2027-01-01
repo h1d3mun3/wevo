@@ -81,8 +81,8 @@ nonisolated struct PrivateKeyMaterial: Equatable {
         }
     }
 
-    static func make(_ suiteID: SignatureSuiteID) -> PrivateKeyMaterial {
-        PrivateKeyMaterial(suiteID: suiteID, bytes: suiteID.suite.makePrivateKey())
+    static func make(_ suiteID: SignatureSuiteID) throws -> PrivateKeyMaterial {
+        PrivateKeyMaterial(suiteID: suiteID, bytes: try suiteID.suite.makePrivateKey())
     }
 
     /// The public key, as the string that is stored, sent and signed.

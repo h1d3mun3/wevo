@@ -12,7 +12,7 @@ import Foundation
 /// suite it belongs to.
 nonisolated protocol SignatureSuite: Sendable {
     /// Makes a new private key, in the form that is stored.
-    func makePrivateKey() -> Data
+    func makePrivateKey() throws -> Data
 
     /// The public key of a stored private key, as the string that is stored, sent and signed.
     /// Throws if the bytes are not a private key of this suite.
