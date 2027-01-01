@@ -547,30 +547,30 @@ struct ImportProposeUseCaseTests {
         (2, "2026-12-29T09:08:07.006Z", true),
         (2, "2026-12-29T09:08:07Z", false),
         (2, "2026-02-30T09:08:07.006Z", false),
-        // Refused later for its version, not as broken here.
-        (3, "2026-12-29T09:08:07Z", true),
     ])
-    func testReadFromFileChecksCreatedAtOfV2(signatureVersion: Int, createdAt: String, accepted: Bool) throws {
+    func testReadFromFileChecksCreatedAtOfV2(version: Int, createdAt: String, accepted: Bool) throws {
+        let keys = version == 1 ? [testKey("alice"), testKey("bob")] : SignedMessageV2Vectors.shared.keys.map(\.publicKey)
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .custom { _, encoder in
             var container = encoder.singleValueContainer()
             try container.encode(createdAt)
         }
         let data = try encoder.encode(ProposeExportData(
-            version: 1, propose: makePropose(signatureVersion: signatureVersion),
+            version: version,
+            propose: makePropose(creatorPublicKey: keys[0], counterpartyPublicKey: keys[1], signatureVersion: version),
             spaceID: UUID(), spaceName: "Space", exportedAt: Date()
         ))
         let url = try writeTemp(String(decoding: data, as: UTF8.self))
         defer { try? FileManager.default.removeItem(at: url) }
 
         if accepted {
-            #expect(try makeUseCase().readFromFile(url: url).propose.signatureVersion == signatureVersion)
+            #expect(try makeUseCase().readFromFile(url: url).propose.signatureVersion == version)
         } else {
             #expect(throws: ImportFileError.unreadable) { _ = try makeUseCase().readFromFile(url: url) }
         }
     }
 
-    @Test(arguments: [2, 999])
+    @Test(arguments: [3, 999])
     func testReadFromFileAsksToUpdateForNewerVersion(version: Int) throws {
         let url = try writeExport(version: version)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -583,9 +583,9 @@ struct ImportProposeUseCaseTests {
     /// A newer format need not fit today's structure; it must still be reported as newer.
     @Test(arguments: [
         // Every other field is gone.
-        #"{"version": 2}"#,
+        #"{"version": 3}"#,
         // Fields changed type, and required ones are missing.
-        #"{"version": 2, "propose": "opaque", "spaceId": 42, "exportedAt": 1789624800}"#,
+        #"{"version": 3, "propose": "opaque", "spaceId": 42, "exportedAt": 1789624800}"#,
         // Unknown fields and values.
         #"{"version": 3, "suite": "unknown-suite", "propose": {"signatures": []}}"#
     ])
@@ -608,7 +608,7 @@ struct ImportProposeUseCaseTests {
         }
     }
 
-    @Test(arguments: ["not json", "", "[]", "{}", #"{"version": "2"}"#, #"{"version": 1}"#])
+    @Test(arguments: ["not json", "", "[]", "{}", #"{"version": "2"}"#, #"{"version": 1}"#, #"{"version": 2}"#])
     func testReadFromFileRejectsBrokenFileAsUnreadable(json: String) throws {
         let url = try writeTemp(json)
         defer { try? FileManager.default.removeItem(at: url) }
