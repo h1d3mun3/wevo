@@ -83,17 +83,19 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
 
         // Validate as a P256 private key: a version 1 file never holds any other.
         let privateKey = PrivateKeyMaterial(suiteID: .p256V1, bytes: privateKeyData)
-        let publicKey: String
+        let publicKey: PublicKeyMaterial?
         do {
-            publicKey = try privateKey.publicKey
+            publicKey = PublicKeyMaterial(try privateKey.publicKey)
         } catch {
             throw ImportIdentityFromExportUseCaseError.invalidPrivateKeyFormat
         }
 
         // The decrypted key is GCM-authenticated, but the cleartext publicKey is not. Reject if the
         // key does not match the previewed public key, so a tampered envelope cannot import a key
-        // under a mismatched identity/preview.
-        guard publicKey == exportData.publicKey else {
+        // under a mismatched identity/preview. The keys are compared, not their text: an identity can have
+        // an older spelling, and keeps it, because proposes and contacts match a key by its text.
+        guard PublicKeyMaterial.isP256Key(exportData.publicKey),
+              publicKey == PublicKeyMaterial(exportData.publicKey) else {
             throw ImportIdentityFromExportUseCaseError.publicKeyMismatch
         }
 

@@ -17,13 +17,14 @@ struct ImportIdentityFromExportUseCaseTests {
         id: UUID = UUID(),
         nickname: String = "Test Key",
         passphrase: String,
-        privateKey: Data? = nil
+        privateKey: Data? = nil,
+        publicKey: String? = nil
     ) throws -> (export: IdentityEncryptedExport, privateKey: Data) {
         let priv = privateKey ?? P256.Signing.PrivateKey().rawRepresentation
         let (salt, sealed) = try IdentityExportCrypto.encrypt(priv, passphrase: passphrase)
         // Derive the matching JWK public key when the material is a valid P256 key (import now
         // verifies the decrypted key against this field); fall back for deliberately-invalid keys.
-        let pubJWK = (try? P256.Signing.PrivateKey(rawRepresentation: priv).publicKey.jwkString) ?? "PK"
+        let pubJWK = publicKey ?? (try? P256.Signing.PrivateKey(rawRepresentation: priv).publicKey.jwkString) ?? "PK"
         let export = IdentityEncryptedExport(
             version: IdentityEncryptedExport.currentVersion,
             id: id,
@@ -233,7 +234,64 @@ struct ImportIdentityFromExportUseCaseTests {
         #expect(!mockKeychainRepository.createIdentityCalled)
     }
 
+    /// Proposes and contacts match a key by its text, so the identity has to keep the one it had.
+    @Test("Accepts every spelling of the public key and stores the one in the file",
+          arguments: [P256KeyVector.jwk] + P256KeyVector.otherVerifiableSpellings)
+    func executeKeepsTheSpellingOfThePublicKey(publicKey: String) throws {
+        let (export, _) = try Self.makeEncryptedExport(
+            passphrase: "pass1234abcd", privateKey: P256KeyVector.privateKey, publicKey: publicKey
+        )
+        let useCase = ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository)
+
+        try useCase.execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: false)
+        #expect(mockKeychainRepository.createdPublicKey == publicKey)
+
+        mockKeychainRepository.getAllIdentitiesResult = [Identity(id: export.id, nickname: "Old Key", publicKey: "OldPublicKey")]
+        try useCase.execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: true)
+        #expect(mockKeychainRepository.replacedPublicKey == publicKey)
+    }
+
+    @Test("Rejects the public key of another identity, and one that nobody can verify with", arguments: [
+        P256KeyVector.otherJWK,
+        P256KeyVector.rawBase64,
+        P256KeyVector.jwk.replacingOccurrences(of: #""EC""#, with: #""AKP""#),
+    ])
+    func executeRejectsAnotherPublicKey(publicKey: String) throws {
+        let (export, _) = try Self.makeEncryptedExport(
+            passphrase: "pass1234abcd", privateKey: P256KeyVector.privateKey, publicKey: publicKey
+        )
+        #expect(throws: ImportIdentityFromExportUseCaseError.publicKeyMismatch) {
+            try ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository)
+                .execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: false)
+        }
+        #expect(!mockKeychainRepository.createIdentityCalled)
+    }
+
     #if targetEnvironment(simulator)
+    @Test("An identity with an older spelling can be exported, imported, and used as before", arguments: [false, true])
+    func anOlderSpellingSurvivesExportAndImport(replacing: Bool) throws {
+        let repo = KeychainRepositoryImpl(services: KeychainServices(prefix: "WevoTests.\(UUID().uuidString)"))
+        defer { try? repo.deleteAllIdentityKeys() }
+        let id = UUID(), publicKey = P256KeyVector.otherVerifiableSpellings[0]
+        let key = PrivateKeyMaterial(suiteID: .p256V1, bytes: P256KeyVector.privateKey)
+        try repo.createIdentity(id: id, nickname: "Alice", publicKey: publicKey, privateKey: key)
+        let url = try ExportIdentityUseCaseImpl(keychainRepository: repo)
+            .execute(identity: repo.getIdentity(id: id), passphrase: "pass1234abcd")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try repo.deleteAllIdentityKeys()
+        if replacing { try repo.createIdentity(id: id, nickname: "Old Key", privateKey: .make(.p256V1)) }
+
+        let useCase = ImportIdentityFromExportUseCaseImpl(keychainRepository: repo)
+        try useCase.execute(
+            exportData: useCase.readFromFile(url: url), passphrase: "pass1234abcd", overwriteConfirmed: replacing
+        )
+
+        let identity = try repo.getIdentity(id: id)
+        #expect(identity.publicKey == publicKey)
+        #expect(identity.nickname == "Alice")
+        #expect(throws: Never.self) { try repo.signMessage(Data("message".utf8), as: identity) }
+    }
+
     @Test("The Keychain never stores the public key of another identity")
     func keychainRefusesAPublicKeyThatDoesNotBelongToThePrivateKey() throws {
         let repo = KeychainRepositoryImpl(services: KeychainServices(prefix: "WevoTests.\(UUID().uuidString)"))
