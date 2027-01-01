@@ -123,13 +123,6 @@ struct ProposeMessages {
 /// Whether a signature is valid for a message and a public key.
 typealias SignatureCheck = (_ signature: String, _ message: Data, _ publicKey: String) -> Bool
 
-extension KeychainRepository {
-    /// Anything that cannot be checked counts as invalid.
-    func isValidSignature(_ signature: String, for message: Data, publicKey: String) -> Bool {
-        (try? verifySignature(signature, for: message, withPublicKeyString: publicKey)) == true
-    }
-}
-
 struct UnverifiedProposeError: LocalizedError {
     var errorDescription: String? {
         "A signature of this Propose could not be verified, so it was not changed."

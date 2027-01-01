@@ -73,6 +73,13 @@ protocol KeychainRepository {
     func verifySignature(_ signature: String, for message: Data, withPublicKeyString publicKeyString: String) throws -> Bool
 }
 
+extension KeychainRepository {
+    /// Anything that cannot be checked counts as invalid.
+    func isValidSignature(_ signature: String, for message: Data, publicKey: String) -> Bool {
+        (try? verifySignature(signature, for: message, withPublicKeyString: publicKey)) == true
+    }
+}
+
 /// The `kSecAttrService` names that identities are stored under. Permanent.
 struct KeychainServices {
     let p256Metadata: String
