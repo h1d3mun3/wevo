@@ -19,6 +19,7 @@ final class ProposeRowViewModel {
     var propose: Propose
     var space: Space
     private let deps: any DependencyContainer
+    private let apiClient: ProposeAPIClientProtocol?
 
     var shareURL: URL?
     var shareError: String?
@@ -61,6 +62,20 @@ final class ProposeRowViewModel {
         defaultIdentity?.isReadOnly == true ? nil : defaultIdentity
     }
 
+    /// The signing identity, if it takes part in this propose.
+    var participatingIdentity: Identity? {
+        guard let identity = signingIdentity,
+              propose.allParticipantPublicKeys.contains(identity.publicKey) else { return nil }
+        return identity
+    }
+
+    /// Whether to say why Dissolve, Honor and Part are disabled: there is a default identity that can
+    /// sign, but it takes no part in this propose.
+    var shouldExplainNotParticipating: Bool {
+        (shouldShowDissolveButton || shouldShowHonorPartButtons)
+            && signingIdentity != nil && participatingIdentity == nil
+    }
+
     var shouldShowSignButton: Bool {
         guard !propose.isReadOnly, let identity = signingIdentity else { return false }
         let canSign = CanSignProposeUseCaseImpl().execute(identity: identity, propose: propose)
@@ -76,17 +91,20 @@ final class ProposeRowViewModel {
     }
 
     var hasLocallyHonored: Bool {
-        guard let identity = defaultIdentity else { return false }
-        return identity.publicKey == propose.creatorPublicKey
-            ? propose.creatorHonorSignature != nil
-            : propose.counterpartyHonorSignature != nil
+        hasSignature(creator: propose.creatorHonorSignature, counterparty: propose.counterpartyHonorSignature)
     }
 
     var hasLocallyParted: Bool {
-        guard let identity = defaultIdentity else { return false }
-        return identity.publicKey == propose.creatorPublicKey
-            ? propose.creatorPartSignature != nil
-            : propose.counterpartyPartSignature != nil
+        hasSignature(creator: propose.creatorPartSignature, counterparty: propose.counterpartyPartSignature)
+    }
+
+    /// Whether the default identity's own signature is there. Never for one that does not take part.
+    private func hasSignature(creator: String?, counterparty: String?) -> Bool {
+        switch defaultIdentity?.publicKey {
+        case propose.creatorPublicKey: creator != nil
+        case propose.counterpartyPublicKey: counterparty != nil
+        default: false
+        }
     }
 
     /// Status for the row's badge: like `localStatus` but every signature is re-verified against the
@@ -99,10 +117,11 @@ final class ProposeRowViewModel {
         }
     }
 
-    init(propose: Propose, space: Space, deps: any DependencyContainer) {
+    init(propose: Propose, space: Space, deps: any DependencyContainer, apiClient: ProposeAPIClientProtocol? = nil) {
         self.propose = propose
         self.space = space
         self.deps = deps
+        self.apiClient = apiClient
     }
 
     // MARK: - Actions
@@ -133,7 +152,7 @@ final class ProposeRowViewModel {
             serverStatus = .localOnly
             // Local-only mode has no server backstop: re-sync from the local store so a row
             // seeded from a stale parent snapshot can't re-enable or mislabel Honor/Part.
-            if let latest = try? deps.proposeRepository.fetch(by: propose.id) {
+            if let latest = try? deps.proposeRepository.fetchLatest(of: propose) {
                 propose = latest
                 // Propose content may have changed, so any prepared share export is now stale.
                 shareURL = nil
@@ -145,25 +164,43 @@ final class ProposeRowViewModel {
         isCheckingServer = true
         serverStatus = .checking
 
-        let useCase = CheckProposeServerStatusUseCaseImpl(keychainRepository: deps.keychainRepository)
+        let useCase = CheckProposeServerStatusUseCaseImpl(keychainRepository: deps.keychainRepository, apiClient: apiClient)
+        let myPublicKey = defaultIdentity?.publicKey
+        let answer: Result<ProposeServerCheckResult, Error>
         do {
-            let myPublicKey = defaultIdentity?.publicKey
-            let result = try await useCase.execute(propose: propose, serverURLs: space.urls, myPublicKey: myPublicKey)
+            answer = .success(try await useCase.execute(propose: propose, serverURLs: space.urls, myPublicKey: myPublicKey))
+        } catch {
+            answer = .failure(error)
+        }
+        isCheckingServer = false
+
+        // The default identity changed while waiting, and the check asked for then was skipped.
+        // The answer is about the previous identity, so ask again.
+        guard myPublicKey == defaultIdentity?.publicKey else { return await checkServerStatus() }
+
+        switch answer {
+        case .success(let result):
             serverStatus = .exists
-            isCheckingServer = false
             pendingServerUpdate = result.pendingServerUpdate
             myHonorSigned = result.myHonorSigned
             myPartSigned = result.myPartSigned
             pendingLocalResend = result.pendingLocalResend
-        } catch CheckProposeServerStatusUseCaseError.proposeNotFound {
+        case .failure(CheckProposeServerStatusUseCaseError.proposeNotFound):
             Logger.propose.info("Propose not found on server: \(self.propose.id, privacy: .private)")
             serverStatus = .notFound
-            isCheckingServer = false
-        } catch {
+        case .failure(let error):
             Logger.propose.warning("Server status check error: \(error, privacy: .public)")
             serverStatus = .error(error.localizedDescription)
-            isCheckingServer = false
         }
+    }
+
+    /// Takes over an edited space, whose servers and default identity may have changed.
+    func updateSpace(_ space: Space) async {
+        self.space = space
+        shareURL = nil
+        // First: the check asks what this identity has signed.
+        await loadDefaultIdentity()
+        await checkServerStatus()
     }
 
     func loadDefaultIdentity() async {
@@ -247,7 +284,7 @@ final class ProposeRowViewModel {
     }
 
     private func reloadPropose() {
-        if let latest = try? deps.proposeRepository.fetch(by: propose.id) {
+        if let latest = try? deps.proposeRepository.fetchLatest(of: propose) {
             self.propose = latest
         }
         // The propose content changed, so any prepared share export is now stale.
@@ -298,7 +335,7 @@ final class ProposeRowViewModel {
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: deps.proposeRepository, keychainRepository: deps.keychainRepository)
         do {
             try useCase.execute(proposeID: propose.id, serverPropose: serverPropose)
-            if let latest = try? deps.proposeRepository.fetch(by: propose.id) {
+            if let latest = try? deps.proposeRepository.fetchLatest(of: propose) {
                 self.propose = latest
             }
             // The propose content changed, so any prepared share export is now stale.

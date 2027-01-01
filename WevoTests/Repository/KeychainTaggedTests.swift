@@ -79,7 +79,7 @@ struct KeychainTaggedTests {
         #expect(try repo.getAllIdentities().map(\.isReadOnly) == [true])
         #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.updateNickname(id: id, newNickname: "Bob") }
         #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id) }
-        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.signMessage("message", withIdentityId: id) }
+        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.signMessage(Data("message".utf8), withIdentityId: id) }
         #expect(throws: KeychainError.itemNotFound) { try repo.migrateKey(id: id) }
 
         #expect(try KeychainItems(service: services.taggedMetadata).data(id: id) == metadata)

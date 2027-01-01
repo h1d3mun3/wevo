@@ -13,6 +13,8 @@ protocol PartProposeUseCase {
 }
 
 enum PartProposeUseCaseError: Error {
+    /// The identity is not a participant (neither creator nor counterparty)
+    case notParticipant
     case statusIsNotSigned
 }
 
@@ -33,13 +35,20 @@ extension PartProposeUseCaseImpl: PartProposeUseCase {
         // Re-fetch the latest persisted copy so a stale in-memory snapshot can never silently
         // overwrite newer signatures recorded after this row was seeded (e.g. a Part must not
         // wipe an honor signature the DB already holds).
-        let propose = (try? proposeRepository.fetch(by: input.id)) ?? input
+        let propose = (try? proposeRepository.fetchLatest(of: input)) ?? input
 
         guard propose.localStatus == .signed else {
             throw PartProposeUseCaseError.statusIsNotSigned
         }
 
         let identity = try keychainRepository.getIdentity(id: identityID)
+
+        // Only creator or counterparty can part
+        let isCreator = identity.publicKey == propose.creatorPublicKey
+        guard isCreator || identity.publicKey == propose.counterpartyPublicKey else {
+            throw PartProposeUseCaseError.notParticipant
+        }
+
         try propose.requireV1Layout()
         let timestamp = ProposeAPIClient.iso8601String(from: Date())
 
@@ -53,32 +62,15 @@ extension PartProposeUseCaseImpl: PartProposeUseCase {
         let signature = try keychainRepository.signMessage(message, withIdentityId: identity.id)
 
         // Save locally first
-        let isCreator = identity.publicKey == propose.creatorPublicKey
-        let updatedPropose = Propose(
-            id: propose.id,
-            spaceID: propose.spaceID,
-            message: propose.message,
-            creatorPublicKey: propose.creatorPublicKey,
-            creatorSignature: propose.creatorSignature,
-            counterpartyPublicKey: propose.counterpartyPublicKey,
-            counterpartySignSignature: propose.counterpartySignSignature,
-            counterpartySignTimestamp: propose.counterpartySignTimestamp,
-            counterpartyHonorSignature: propose.counterpartyHonorSignature,
-            counterpartyHonorTimestamp: propose.counterpartyHonorTimestamp,
-            counterpartyPartSignature: isCreator ? propose.counterpartyPartSignature : signature,
-            counterpartyPartTimestamp: isCreator ? propose.counterpartyPartTimestamp : timestamp,
-            creatorHonorSignature: propose.creatorHonorSignature,
-            creatorHonorTimestamp: propose.creatorHonorTimestamp,
-            creatorPartSignature: isCreator ? signature : propose.creatorPartSignature,
-            creatorPartTimestamp: isCreator ? timestamp : propose.creatorPartTimestamp,
-            creatorDissolveSignature: propose.creatorDissolveSignature,
-            creatorDissolveTimestamp: propose.creatorDissolveTimestamp,
-            counterpartyDissolveSignature: propose.counterpartyDissolveSignature,
-            counterpartyDissolveTimestamp: propose.counterpartyDissolveTimestamp,
-            signatureVersion: propose.signatureVersion,
-            createdAt: propose.createdAt,
-            updatedAt: Date()
-        )
+        var updatedPropose = propose
+        if isCreator {
+            updatedPropose.creatorPartSignature = signature
+            updatedPropose.creatorPartTimestamp = timestamp
+        } else {
+            updatedPropose.counterpartyPartSignature = signature
+            updatedPropose.counterpartyPartTimestamp = timestamp
+        }
+        updatedPropose.updatedAt = Date()
         try proposeRepository.update(updatedPropose)
         Logger.propose.info("Saved Part signature locally: \(propose.id, privacy: .private)")
 

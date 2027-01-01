@@ -67,9 +67,9 @@ struct SignedMessageLayoutTests {
         )
         let propose = Propose(
             id: id, spaceID: UUID(), message: "message", creatorPublicKey: key,
-            creatorSignature: try privateKey.signature(for: Data(proposed.utf8)).base64EncodedString(),
+            creatorSignature: try privateKey.signature(for: proposed).base64EncodedString(),
             counterpartyPublicKey: Self.otherP256Key,
-            creatorDissolveSignature: try privateKey.signature(for: Data(dissolved.utf8)).base64EncodedString(),
+            creatorDissolveSignature: try privateKey.signature(for: dissolved).base64EncodedString(),
             creatorDissolveTimestamp: timestamp, createdAt: createdAt, updatedAt: createdAt
         )
         let keychain = KeychainRepositoryImpl()

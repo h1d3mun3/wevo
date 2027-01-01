@@ -137,6 +137,12 @@ private struct ProposeRowContent: View {
             if viewModel.shouldShowHonorPartButtons {
                 honorPartButtons
             }
+
+            if viewModel.shouldExplainNotParticipating {
+                Text("The default key of this Space does not take part in this Propose. To sign, dissolve, honor or part, choose the key that does as the default in Edit Space.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(.vertical, 8)
         .contentShape(Rectangle())
@@ -160,9 +166,7 @@ private struct ProposeRowContent: View {
             viewModel.shareURL = nil
         }
         .onChange(of: space.updatedAt) { _, _ in
-            viewModel.space = space
-            viewModel.shareURL = nil
-            Task { await viewModel.checkServerStatus() }
+            Task { await viewModel.updateSpace(space) }
         }
         .sheet(isPresented: $viewModel.showProposeDetail) {
             ProposeDetailView(propose: viewModel.propose, space: viewModel.space)
@@ -269,7 +273,7 @@ private struct ProposeRowContent: View {
         HStack {
             Spacer()
             Button {
-                guard let identity = viewModel.signingIdentity else { return }
+                guard let identity = viewModel.participatingIdentity else { return }
                 Task { await viewModel.dissolvePropose(with: identity) }
             } label: {
                 if viewModel.dissolveState == .running {
@@ -283,7 +287,7 @@ private struct ProposeRowContent: View {
             .buttonStyle(.bordered)
             .controlSize(.small)
             .tint(.red)
-            .disabled(viewModel.dissolveState == .running || viewModel.signingIdentity == nil)
+            .disabled(viewModel.dissolveState == .running || viewModel.participatingIdentity == nil)
         }
     }
 
@@ -293,7 +297,7 @@ private struct ProposeRowContent: View {
             Spacer()
 
             Button {
-                guard let identity = viewModel.signingIdentity else { return }
+                guard let identity = viewModel.participatingIdentity else { return }
                 Task {
                     await viewModel.honorPropose(with: identity)
                     onSigned()
@@ -312,7 +316,7 @@ private struct ProposeRowContent: View {
             .tint(viewModel.myHonorSigned || viewModel.hasLocallyHonored ? .green : .primary)
             .disabled(
                 viewModel.honorState == .running
-                || viewModel.signingIdentity == nil
+                || viewModel.participatingIdentity == nil
                 || viewModel.myHonorSigned
                 || viewModel.myPartSigned
                 || viewModel.hasLocallyHonored
@@ -320,7 +324,7 @@ private struct ProposeRowContent: View {
             )
 
             Button {
-                guard let identity = viewModel.signingIdentity else { return }
+                guard let identity = viewModel.participatingIdentity else { return }
                 Task {
                     await viewModel.partPropose(with: identity)
                     onSigned()
@@ -339,7 +343,7 @@ private struct ProposeRowContent: View {
             .tint(viewModel.myPartSigned || viewModel.hasLocallyParted ? .orange : .primary)
             .disabled(
                 viewModel.partState == .running
-                || viewModel.signingIdentity == nil
+                || viewModel.participatingIdentity == nil
                 || viewModel.myPartSigned
                 || viewModel.hasLocallyParted
                 || viewModel.hasLocallyHonored

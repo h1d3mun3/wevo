@@ -211,7 +211,7 @@ struct KeychainRepositoryTests {
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
-        let message = "Hello, World!"
+        let message = Data("Hello, World!".utf8)
         let signature = try repo.signMessage(message, withIdentityId: id)
 
         // Verify using JWK public key string
@@ -230,10 +230,10 @@ struct KeychainRepositoryTests {
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
-        let signature = try repo.signMessage("original", withIdentityId: id)
+        let signature = try repo.signMessage(Data("original".utf8), withIdentityId: id)
 
         let publicKeyString = try key.publicKey
-        let isValid = try repo.verifySignature(signature, for: "tampered", withPublicKeyString: publicKeyString)
+        let isValid = try repo.verifySignature(signature, for: Data("tampered".utf8), withPublicKeyString: publicKeyString)
 
         #expect(!isValid)
     }
@@ -248,7 +248,7 @@ struct KeychainRepositoryTests {
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
-        let message = "Hello"
+        let message = Data("Hello".utf8)
         let signature = try repo.signMessage(message, withIdentityId: id)
 
         let wrongPublicKeyString = try wrongKey.publicKey
@@ -261,7 +261,7 @@ struct KeychainRepositoryTests {
         let repo = makeRepository()
 
         #expect(throws: KeychainError.self) {
-            try repo.verifySignature("not-valid-base64!!!", for: "message", withPublicKeyString: "also-invalid!!!")
+            try repo.verifySignature("not-valid-base64!!!", for: Data("message".utf8), withPublicKeyString: "also-invalid!!!")
         }
     }
 

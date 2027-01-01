@@ -36,13 +36,14 @@ struct RoutingRepositoryTests {
 
     private func propose(
         id: UUID = UUID(), spaceID: UUID = UUID(), keys: [String] = [testKey("alice"), testKey("bob")],
-        version: Int = 1, signature: String? = nil, createdAt: Date? = nil
+        version: Int = 1, signature: String? = nil, createdAt: Date? = nil, isTagged: Bool = false
     ) -> Propose {
         Propose(
             id: id, spaceID: spaceID, message: "message",
             creatorPublicKey: keys[0], creatorSignature: "sig", counterpartyPublicKey: keys[1],
             counterpartySignSignature: signature, counterpartySignTimestamp: signature.map { _ in "timestamp" },
-            signatureVersion: version, createdAt: createdAt ?? self.createdAt, updatedAt: self.createdAt
+            signatureVersion: version, createdAt: createdAt ?? self.createdAt, updatedAt: self.createdAt,
+            isTagged: isTagged
         )
     }
 
@@ -113,7 +114,7 @@ struct RoutingRepositoryTests {
         try insertUnknownPropose(id: id, spaceID: UUID(), createdAt: createdAt)
 
         #expect(try proposes.fetch(by: id).isReadOnly)
-        #expect(throws: ReadOnlyRecordError.cannotVerify) { try proposes.update(propose(id: id, signature: "sig")) }
+        #expect(throws: ReadOnlyRecordError.cannotVerify) { try proposes.update(proposes.fetch(by: id)) }
         try proposes.delete(proposes.fetch(by: id))
         #expect(try count(TaggedPropose.self) == 0)
     }
@@ -141,6 +142,33 @@ struct RoutingRepositoryTests {
         #expect(try contacts.fetchAll().count == 1)
     }
 
+    @Test func testUpdateAndFetchLatestUseTheKindOfThePropose() throws {
+        let id = UUID()
+        try proposes.create(propose(id: id), spaceID: UUID())
+        try insertUnknownPropose(id: id, spaceID: UUID(), createdAt: createdAt)
+        let all = try proposes.fetchAll()
+        var p256 = try #require(all.first { !$0.isTagged })
+        var tagged = try #require(all.first { $0.isTagged })
+
+        #expect(try proposes.fetchLatest(of: p256).creatorPublicKey == p256.creatorPublicKey)
+        #expect(try proposes.fetchLatest(of: tagged).creatorPublicKey == tagged.creatorPublicKey)
+
+        // Refused, and not written to the P-256 one instead.
+        tagged.counterpartySignSignature = "tagged"
+        #expect(throws: ReadOnlyRecordError.cannotVerify) { try proposes.update(tagged) }
+        #expect(try proposes.fetchLatest(of: p256).counterpartySignSignature == nil)
+
+        p256.counterpartySignSignature = "p256"
+        try proposes.update(p256)
+        #expect(try proposes.fetchLatest(of: p256).counterpartySignSignature == "p256")
+        #expect(try proposes.fetchLatest(of: tagged).counterpartySignSignature == nil)
+
+        // One that is gone is not looked for in the other place.
+        try proposes.delete(p256)
+        #expect(throws: ProposeRepositoryError.self) { try proposes.fetchLatest(of: p256) }
+        #expect(throws: ProposeRepositoryError.self) { try proposes.update(p256) }
+    }
+
     @Test func testIDOfATaggedProposeIsNotUsedAgain() throws {
         let id = UUID()
         try insertUnknownPropose(id: id, spaceID: UUID(), createdAt: createdAt)
@@ -162,7 +190,7 @@ struct RoutingRepositoryTests {
     func testMLDSAProposeIsStoredApart() throws {
         let propose = propose(keys: Self.mldsaKeys, version: 2)
         try proposes.create(propose, spaceID: propose.spaceID)
-        try proposes.update(self.propose(id: propose.id, keys: Self.mldsaKeys, version: 2, signature: "sig"))
+        try proposes.update(self.propose(id: propose.id, keys: Self.mldsaKeys, version: 2, signature: "sig", isTagged: true))
 
         #expect(try count(ProposeSwiftData.self) == 0)
         #expect(try count(TaggedPropose.self) == 1)
@@ -174,7 +202,7 @@ struct RoutingRepositoryTests {
             try proposes.create(self.propose(id: p256.id, keys: Self.mldsaKeys, version: 2), spaceID: UUID())
         }
         #expect(throws: ProposeRepositoryError.self) {
-            try proposes.update(self.propose(id: p256.id, keys: Self.mldsaKeys, version: 2, signature: "sig"))
+            try proposes.update(self.propose(id: p256.id, keys: Self.mldsaKeys, version: 2, signature: "sig", isTagged: true))
         }
         #expect(try proposes.fetch(by: p256.id).counterpartySignSignature == nil)
     }

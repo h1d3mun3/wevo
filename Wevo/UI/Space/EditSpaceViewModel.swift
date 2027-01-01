@@ -30,9 +30,14 @@ final class EditSpaceViewModel {
         selectedIdentity?.id ?? space.defaultIdentityID
     }
 
-    var isDefaultIdentityMissing: Bool {
-        selectedIdentity == nil && space.defaultIdentityID != nil
+    /// What to show in place of the default identity while none is selected.
+    var noIdentityText: String {
+        if space.defaultIdentityID == nil { return "None" }
+        return couldNotLoadIdentities ? "Could not be read" : "Not found on this device"
     }
+
+    /// Then nothing is known about the default: it may well be on this device.
+    private var couldNotLoadIdentities = false
 
     let space: Space
     let onUpdate: () -> Void
@@ -50,10 +55,12 @@ final class EditSpaceViewModel {
         let useCase = GetAllIdentitiesUseCaseImpl(keychainRepository: deps.keychainRepository)
         do {
             let all = try useCase.execute()
+            couldNotLoadIdentities = false
             identities = all.filter { !$0.isReadOnly }
             // From all of them: a read-only default is not offered, but it is still the default.
             selectedIdentity = all.first { $0.id == space.defaultIdentityID }
         } catch {
+            couldNotLoadIdentities = true
             Logger.identity.error("Error loading identities: \(error, privacy: .public)")
         }
     }

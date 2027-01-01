@@ -48,7 +48,10 @@ private struct ProposeSettingsDetailContent: View {
 
                         Spacer()
 
-                        if let isValid = viewModel.isHashValid {
+                        if viewModel.propose.isReadOnly {
+                            CannotVerifyLabel()
+                                .font(.caption)
+                        } else if let isValid = viewModel.isHashValid {
                             Image(systemName: isValid ? "checkmark.circle.fill" : "xmark.circle.fill")
                                 .foregroundStyle(isValid ? .green : .red)
                                 .font(.title3)

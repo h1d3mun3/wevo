@@ -6,7 +6,8 @@
 import Foundation
 
 protocol GetProposeUseCase {
-    func execute(id: UUID) throws -> Propose
+    /// The stored copy of `propose`, which may have changed since it was read.
+    func execute(_ propose: Propose) throws -> Propose
 }
 
 struct GetProposeUseCaseImpl {
@@ -18,7 +19,7 @@ struct GetProposeUseCaseImpl {
 }
 
 extension GetProposeUseCaseImpl: GetProposeUseCase {
-    func execute(id: UUID) throws -> Propose {
-        try proposeRepository.fetch(by: id)
+    func execute(_ propose: Propose) throws -> Propose {
+        try proposeRepository.fetchLatest(of: propose)
     }
 }

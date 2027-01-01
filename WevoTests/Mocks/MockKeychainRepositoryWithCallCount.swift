@@ -63,11 +63,11 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.migrateKey(id: id)
     }
 
-    func signMessage(_ message: String, withIdentityId identityId: UUID) throws -> String {
+    func signMessage(_ message: Data, withIdentityId identityId: UUID) throws -> String {
         try base.signMessage(message, withIdentityId: identityId)
     }
 
-    func verifySignature(_ signature: String, for message: String, withPublicKeyString publicKeyString: String) throws -> Bool {
+    func verifySignature(_ signature: String, for message: Data, withPublicKeyString publicKeyString: String) throws -> Bool {
         if let error = verifySignatureError { throw error }
         defer { callIndex += 1 }
         guard callIndex < resultsPerCall.count else { return base.verifySignatureResult }

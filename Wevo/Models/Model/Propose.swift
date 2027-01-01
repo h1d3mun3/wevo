@@ -10,13 +10,16 @@ import Foundation
 /// Propose model for local storage
 /// Holds both the original message and the hashed message
 /// Status is derived as a computed property from the presence of local signatures (the server's status field is a reference value only)
+///
+/// Only what is added after creation can be changed: the later signatures and `updatedAt`. Change a
+/// copy instead of building a new one, which would lose `payloadHash`, `isReadOnly` and `isTagged`.
 struct Propose: Codable, Identifiable {
     let id: UUID
     let spaceID: UUID
     let message: String            // Original message (local only)
     let payloadHash: String        // SHA256 hash (sent as contentHash to API)
     let createdAt: Date
-    let updatedAt: Date
+    var updatedAt: Date
 
     // MARK: - Participants (1:1 PoC)
 
@@ -30,46 +33,46 @@ struct Propose: Codable, Identifiable {
     let counterpartyPublicKey: String
 
     /// Counterparty's signature (nil means not yet signed)
-    let counterpartySignSignature: String?
+    var counterpartySignSignature: String?
 
     /// Timestamp used in the Counterparty's sign message (ISO8601, nil means not yet signed)
-    let counterpartySignTimestamp: String?
+    var counterpartySignTimestamp: String?
 
     /// Counterparty's honor signature (nil = not yet executed)
-    let counterpartyHonorSignature: String?
+    var counterpartyHonorSignature: String?
 
     /// Timestamp used in the Counterparty's honor message (ISO8601, nil = not yet executed)
-    let counterpartyHonorTimestamp: String?
+    var counterpartyHonorTimestamp: String?
 
     /// Counterparty's part signature (nil = not yet executed)
-    let counterpartyPartSignature: String?
+    var counterpartyPartSignature: String?
 
     /// Timestamp used in the Counterparty's part message (ISO8601, nil = not yet executed)
-    let counterpartyPartTimestamp: String?
+    var counterpartyPartTimestamp: String?
 
     /// Creator's honor signature (nil = not yet executed)
-    let creatorHonorSignature: String?
+    var creatorHonorSignature: String?
 
     /// Timestamp used in the Creator's honor message (ISO8601, nil = not yet executed)
-    let creatorHonorTimestamp: String?
+    var creatorHonorTimestamp: String?
 
     /// Creator's part signature (nil = not yet executed)
-    let creatorPartSignature: String?
+    var creatorPartSignature: String?
 
     /// Timestamp used in the Creator's part message (ISO8601, nil = not yet executed)
-    let creatorPartTimestamp: String?
+    var creatorPartTimestamp: String?
 
     /// Creator's dissolve signature (nil = not dissolved by creator)
-    let creatorDissolveSignature: String?
+    var creatorDissolveSignature: String?
 
     /// Timestamp used in the Creator's dissolve message (ISO8601, nil = not dissolved by creator)
-    let creatorDissolveTimestamp: String?
+    var creatorDissolveTimestamp: String?
 
     /// Counterparty's dissolve signature (nil = not dissolved by counterparty)
-    let counterpartyDissolveSignature: String?
+    var counterpartyDissolveSignature: String?
 
     /// Timestamp used in the Counterparty's dissolve message (ISO8601, nil = not dissolved by counterparty)
-    let counterpartyDissolveTimestamp: String?
+    var counterpartyDissolveTimestamp: String?
 
     /// Signature scheme version applied to all signatures on this Propose
     /// v1: all operations include a "proposed."/"signed."/"honored."/"parted."/"dissolved." prefix
@@ -126,7 +129,7 @@ struct Propose: Codable, Identifiable {
     ///
     /// `verify` receives `(signature, signedMessage, signerPublicKey)` and returns validity; the
     /// messages come from `SignedMessage`, as in the import/merge/server-status verifiers.
-    func verifiedLocalStatus(verify: (_ signature: String, _ message: String, _ publicKey: String) -> Bool) -> ProposeStatus {
+    func verifiedLocalStatus(verify: (_ signature: String, _ message: Data, _ publicKey: String) -> Bool) -> ProposeStatus {
         // No signature can be confirmed in a layout this build cannot check.
         guard (try? requireV1Layout()) != nil else { return .proposed }
 

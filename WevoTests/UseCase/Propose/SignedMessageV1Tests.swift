@@ -204,7 +204,7 @@ struct SignedMessageV1Tests {
         let expected = "proposed.6F9619FF-8B86-4D01-B42D-00C04FC964FF"
             + "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
             + "creatorKeykeyAkeyB2026-09-17T06:00:00.123Z"
-        #expect(Data(signed.utf8) == Data(expected.utf8))
+        #expect(signed == Data(expected.utf8))
     }
 
     // MARK: - Verifying
@@ -264,7 +264,7 @@ struct SignedMessageV1Tests {
     }
 
     @Test func testVerifiedLocalStatusVerifiesMessages() {
-        var messages: [String] = []
+        var messages: [Data] = []
 
         // Accepting only the creator's honor makes the counterparty's honor get checked too,
         // and no status is reached early, so every lifecycle message is built.
@@ -273,7 +273,7 @@ struct SignedMessageV1Tests {
             return signature == "crHonor"
         }
 
-        #expect(bytes(messages) == bytes([
+        #expect(messages == bytes([
             expected("dissolved", creatorKey, crDissolveTS),
             expected("dissolved", counterpartyKey, cpDissolveTS),
             expected("honored", creatorKey, crHonorTS),

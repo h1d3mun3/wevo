@@ -93,31 +93,22 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
                 throw ImportProposeUseCaseError.conflictingProposeIdentity
             }
 
-            let merged = Propose(
-                id: existing.id,
-                spaceID: existing.spaceID,
-                message: existing.message,
-                creatorPublicKey: existing.creatorPublicKey,
-                creatorSignature: existing.creatorSignature,
-                counterpartyPublicKey: existing.counterpartyPublicKey,
-                counterpartySignSignature: propose.counterpartySignSignature ?? existing.counterpartySignSignature,
-                counterpartySignTimestamp: propose.counterpartySignTimestamp ?? existing.counterpartySignTimestamp,
-                counterpartyHonorSignature: propose.counterpartyHonorSignature ?? existing.counterpartyHonorSignature,
-                counterpartyHonorTimestamp: propose.counterpartyHonorTimestamp ?? existing.counterpartyHonorTimestamp,
-                counterpartyPartSignature: propose.counterpartyPartSignature ?? existing.counterpartyPartSignature,
-                counterpartyPartTimestamp: propose.counterpartyPartTimestamp ?? existing.counterpartyPartTimestamp,
-                creatorHonorSignature: propose.creatorHonorSignature ?? existing.creatorHonorSignature,
-                creatorHonorTimestamp: propose.creatorHonorTimestamp ?? existing.creatorHonorTimestamp,
-                creatorPartSignature: propose.creatorPartSignature ?? existing.creatorPartSignature,
-                creatorPartTimestamp: propose.creatorPartTimestamp ?? existing.creatorPartTimestamp,
-                creatorDissolveSignature: propose.creatorDissolveSignature ?? existing.creatorDissolveSignature,
-                creatorDissolveTimestamp: propose.creatorDissolveTimestamp ?? existing.creatorDissolveTimestamp,
-                counterpartyDissolveSignature: propose.counterpartyDissolveSignature ?? existing.counterpartyDissolveSignature,
-                counterpartyDissolveTimestamp: propose.counterpartyDissolveTimestamp ?? existing.counterpartyDissolveTimestamp,
-                signatureVersion: existing.signatureVersion,
-                createdAt: existing.createdAt,
-                updatedAt: Date()
-            )
+            var merged = existing
+            merged.counterpartySignSignature = propose.counterpartySignSignature ?? existing.counterpartySignSignature
+            merged.counterpartySignTimestamp = propose.counterpartySignTimestamp ?? existing.counterpartySignTimestamp
+            merged.counterpartyHonorSignature = propose.counterpartyHonorSignature ?? existing.counterpartyHonorSignature
+            merged.counterpartyHonorTimestamp = propose.counterpartyHonorTimestamp ?? existing.counterpartyHonorTimestamp
+            merged.counterpartyPartSignature = propose.counterpartyPartSignature ?? existing.counterpartyPartSignature
+            merged.counterpartyPartTimestamp = propose.counterpartyPartTimestamp ?? existing.counterpartyPartTimestamp
+            merged.creatorHonorSignature = propose.creatorHonorSignature ?? existing.creatorHonorSignature
+            merged.creatorHonorTimestamp = propose.creatorHonorTimestamp ?? existing.creatorHonorTimestamp
+            merged.creatorPartSignature = propose.creatorPartSignature ?? existing.creatorPartSignature
+            merged.creatorPartTimestamp = propose.creatorPartTimestamp ?? existing.creatorPartTimestamp
+            merged.creatorDissolveSignature = propose.creatorDissolveSignature ?? existing.creatorDissolveSignature
+            merged.creatorDissolveTimestamp = propose.creatorDissolveTimestamp ?? existing.creatorDissolveTimestamp
+            merged.counterpartyDissolveSignature = propose.counterpartyDissolveSignature ?? existing.counterpartyDissolveSignature
+            merged.counterpartyDissolveTimestamp = propose.counterpartyDissolveTimestamp ?? existing.counterpartyDissolveTimestamp
+            merged.updatedAt = Date()
             do {
                 try proposeRepository.update(merged)
             } catch {
@@ -309,7 +300,7 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
     }
 
     /// Returns true only if the signature is cryptographically valid. Any error (malformed data etc.) is treated as invalid.
-    private func verify(_ signature: String, for message: String, publicKey: String) -> Bool {
+    private func verify(_ signature: String, for message: Data, publicKey: String) -> Bool {
         (try? keychainRepository.verifySignature(signature, for: message, withPublicKeyString: publicKey)) == true
     }
 }

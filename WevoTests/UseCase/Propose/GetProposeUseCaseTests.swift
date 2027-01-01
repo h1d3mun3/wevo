@@ -8,33 +8,32 @@ import Foundation
 @testable import Wevo
 
 struct GetProposeUseCaseTests {
+    private let testPropose = Propose(
+        id: UUID(),
+        spaceID: UUID(),
+        message: "Test message",
+        creatorPublicKey: "creatorKey",
+        creatorSignature: "creatorSig",
+        counterpartyPublicKey: "counterpartyKey",
+        counterpartySignSignature: nil,
+        createdAt: .now,
+        updatedAt: .now
+    )
 
     @Test func testReturnsProposeFromRepository() throws {
         // Arrange
         let mockRepository = MockProposeRepository()
-        let testID = UUID()
-        let testPropose = Propose(
-            id: testID,
-            spaceID: UUID(),
-            message: "Test message",
-            creatorPublicKey: "creatorKey",
-            creatorSignature: "creatorSig",
-            counterpartyPublicKey: "counterpartyKey",
-            counterpartySignSignature: nil,
-            createdAt: .now,
-            updatedAt: .now
-        )
         mockRepository.fetchByIDResult = testPropose
 
         let useCase = GetProposeUseCaseImpl(proposeRepository: mockRepository)
 
         // Act
-        let result = try useCase.execute(id: testID)
+        let result = try useCase.execute(testPropose)
 
         // Assert
-        #expect(result.id == testID)
+        #expect(result.id == testPropose.id)
         #expect(result.message == "Test message")
-        #expect(mockRepository.fetchByIDCalledWithID == testID)
+        #expect(mockRepository.fetchByIDCalledWithID == testPropose.id)
     }
 
     @Test func testThrowsWhenRepositoryThrows() throws {
@@ -46,7 +45,7 @@ struct GetProposeUseCaseTests {
 
         // Act & Assert
         #expect(throws: NSError.self) {
-            try useCase.execute(id: UUID())
+            try useCase.execute(testPropose)
         }
     }
 
@@ -59,7 +58,7 @@ struct GetProposeUseCaseTests {
 
         // Act & Assert
         #expect(throws: ProposeRepositoryError.self) {
-            try useCase.execute(id: UUID())
+            try useCase.execute(testPropose)
         }
     }
 }

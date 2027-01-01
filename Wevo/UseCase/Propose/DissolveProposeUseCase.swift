@@ -34,7 +34,7 @@ extension DissolveProposeUseCaseImpl: DissolveProposeUseCase {
     func execute(propose input: Propose, identityID: UUID, serverURLs: [String]) async throws {
         // Re-fetch the latest persisted copy so a stale in-memory snapshot can never silently
         // overwrite newer signatures recorded after this row was seeded.
-        let propose = (try? proposeRepository.fetch(by: input.id)) ?? input
+        let propose = (try? proposeRepository.fetchLatest(of: input)) ?? input
 
         guard propose.localStatus == .proposed else {
             throw DissolveProposeUseCaseError.statusIsNotProposed
@@ -62,31 +62,15 @@ extension DissolveProposeUseCaseImpl: DissolveProposeUseCase {
         let signature = try keychainRepository.signMessage(message, withIdentityId: identity.id)
 
         // Save locally first
-        let updatedPropose = Propose(
-            id: propose.id,
-            spaceID: propose.spaceID,
-            message: propose.message,
-            creatorPublicKey: propose.creatorPublicKey,
-            creatorSignature: propose.creatorSignature,
-            counterpartyPublicKey: propose.counterpartyPublicKey,
-            counterpartySignSignature: propose.counterpartySignSignature,
-            counterpartySignTimestamp: propose.counterpartySignTimestamp,
-            counterpartyHonorSignature: propose.counterpartyHonorSignature,
-            counterpartyHonorTimestamp: propose.counterpartyHonorTimestamp,
-            counterpartyPartSignature: propose.counterpartyPartSignature,
-            counterpartyPartTimestamp: propose.counterpartyPartTimestamp,
-            creatorHonorSignature: propose.creatorHonorSignature,
-            creatorHonorTimestamp: propose.creatorHonorTimestamp,
-            creatorPartSignature: propose.creatorPartSignature,
-            creatorPartTimestamp: propose.creatorPartTimestamp,
-            creatorDissolveSignature: isCreator ? signature : propose.creatorDissolveSignature,
-            creatorDissolveTimestamp: isCreator ? timestamp : propose.creatorDissolveTimestamp,
-            counterpartyDissolveSignature: isCreator ? propose.counterpartyDissolveSignature : signature,
-            counterpartyDissolveTimestamp: isCreator ? propose.counterpartyDissolveTimestamp : timestamp,
-            signatureVersion: propose.signatureVersion,
-            createdAt: propose.createdAt,
-            updatedAt: Date()
-        )
+        var updatedPropose = propose
+        if isCreator {
+            updatedPropose.creatorDissolveSignature = signature
+            updatedPropose.creatorDissolveTimestamp = timestamp
+        } else {
+            updatedPropose.counterpartyDissolveSignature = signature
+            updatedPropose.counterpartyDissolveTimestamp = timestamp
+        }
+        updatedPropose.updatedAt = Date()
         try proposeRepository.update(updatedPropose)
         Logger.propose.info("Saved Dissolve signature locally: \(propose.id, privacy: .private)")
 

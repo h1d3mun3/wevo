@@ -57,7 +57,7 @@ private struct EditSpaceContent: View {
                                 }
                             }
                         } else {
-                            Text(viewModel.isDefaultIdentityMissing ? "Not found on this device" : "None")
+                            Text(viewModel.noIdentityText)
                                 .foregroundStyle(.tertiary)
                         }
                         Spacer()

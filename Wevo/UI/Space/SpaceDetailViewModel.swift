@@ -26,11 +26,16 @@ final class SpaceDetailViewModel {
     var shouldDismiss = false
 
     var activeProposes: [Propose] {
-        proposes.filter { $0.localStatus.isActive }
+        proposes.filter { !$0.isReadOnly && $0.localStatus.isActive }
     }
 
     var completedProposes: [Propose] {
-        proposes.filter { !$0.localStatus.isActive }
+        proposes.filter { !$0.isReadOnly && !$0.localStatus.isActive }
+    }
+
+    /// Neither active nor completed: that would rely on signatures this version cannot verify.
+    var unverifiableProposes: [Propose] {
+        proposes.filter(\.isReadOnly)
     }
 
     private let space: Space

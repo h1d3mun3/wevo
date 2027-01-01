@@ -12,7 +12,7 @@ import Testing
 struct P256PublicKeyFormTests {
     private func verify(publicKey: String, message: String = P256KeyVector.message) throws -> Bool {
         try KeychainRepositoryImpl().verifySignature(
-            P256KeyVector.signature, for: message, withPublicKeyString: publicKey
+            P256KeyVector.signature, for: Data(message.utf8), withPublicKeyString: publicKey
         )
     }
 

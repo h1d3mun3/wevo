@@ -41,20 +41,25 @@ final class RoutingProposeRepository: ProposeRepository {
         merged(try p256.fetchAllOrphaned(validSpaceIDs: validSpaceIDs), try tagged.fetchAllOrphaned(validSpaceIDs: validSpaceIDs))
     }
 
+    /// The P-256 one if the ID names both kinds. Use `fetchLatest` for a propose that is already known.
     func fetch(by id: UUID) throws -> Propose {
-        try whereStored { try $0.fetch(by: id) }
+        do {
+            return try p256.fetch(by: id)
+        } catch ProposeRepositoryError.proposeNotFound {
+            return try tagged.fetch(by: id)
+        }
+    }
+
+    func fetchLatest(of propose: Propose) throws -> Propose {
+        try repository(of: propose).fetchLatest(of: propose)
     }
 
     func update(_ propose: Propose) throws {
-        // A P-256 one with the same ID must not be overwritten.
-        if (try? propose.signedMessageLayout) == .v2 { return try tagged.update(propose) }
-        try whereStored { try $0.update(propose) }
+        try repository(of: propose).update(propose)
     }
 
-    /// By where it is stored, not by its ID alone: sync can bring together one ID that two devices
-    /// used for different kinds.
     func delete(_ propose: Propose) throws {
-        try (propose.isTagged ? tagged : p256).delete(propose)
+        try repository(of: propose).delete(propose)
     }
 
     func deleteAll(for spaceID: UUID) throws {
@@ -64,12 +69,10 @@ final class RoutingProposeRepository: ProposeRepository {
 
     // MARK: - Private
 
-    private func whereStored<T>(_ operation: (ProposeRepository) throws -> T) throws -> T {
-        do {
-            return try operation(p256)
-        } catch ProposeRepositoryError.proposeNotFound {
-            return try operation(tagged)
-        }
+    /// By where it is stored, not by its ID alone: sync can bring together one ID that two devices
+    /// used for different kinds.
+    private func repository(of propose: Propose) -> ProposeRepository {
+        propose.isTagged ? tagged : p256
     }
 
     /// One ID must not name a propose in both places: only one of them could be found by it.
