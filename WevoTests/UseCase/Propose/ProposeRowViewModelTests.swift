@@ -137,6 +137,66 @@ struct ProposeRowViewModelTests {
         #expect(!vm.isCheckingServer)
     }
 
+    // MARK: - Participation
+
+    @Test(arguments: [nil, "sig"] as [String?])
+    func testOnlyAParticipantCanAct(counterpartySignature: String?) {
+        let vm = makeViewModel(propose: makePropose(
+            counterpartySignSignature: counterpartySignature, counterpartyHonorSignature: "honor"
+        ))
+        #expect(vm.participatingIdentity == nil)
+        #expect(!vm.shouldExplainNotParticipating)
+
+        for name in ["creatorPubKey", "counterpartyPubKey"] {
+            let me = Identity(id: UUID(), nickname: "Me", publicKey: testKey(name))
+            vm.defaultIdentity = me
+            #expect(vm.participatingIdentity?.id == me.id)
+            #expect(!vm.shouldExplainNotParticipating)
+        }
+
+        vm.defaultIdentity = Identity(id: UUID(), nickname: "Other", publicKey: testKey("other"))
+        #expect(vm.participatingIdentity == nil)
+        #expect(vm.shouldExplainNotParticipating)
+        #expect(!vm.shouldShowSignButton)
+        // The counterparty's signature is not this identity's own.
+        #expect(!vm.hasLocallyHonored)
+    }
+
+    /// Nothing is offered on these, so there is nothing to explain.
+    @Test func testNotParticipatingIsNotExplainedWithoutButtons() {
+        let other = Identity(id: UUID(), nickname: "Other", publicKey: testKey("other"))
+        let readOnly = makeViewModel(propose: makePropose(isReadOnly: true))
+        let parted = makeViewModel(propose: makePropose(counterpartySignSignature: "sig", creatorPartSignature: "part"))
+        for vm in [readOnly, parted] {
+            vm.defaultIdentity = other
+            #expect(!vm.shouldExplainNotParticipating)
+        }
+    }
+
+    @Test func testChoosingTheParticipantInTheSpaceEnablesTheButtons() async {
+        let other = Identity(id: UUID(), nickname: "Other", publicKey: testKey("other"))
+        let me = Identity(id: UUID(), nickname: "Me", publicKey: testKey("creatorPubKey"))
+        let propose = makePropose(counterpartySignSignature: "sig", creatorHonorSignature: "honor")
+        let deps = MockDependencyContainer()
+        (deps.keychainRepository as! MockKeychainRepository).getAllIdentitiesResult = [other, me]
+        (deps.proposeRepository as! MockProposeRepository).fetchByIDResult = propose
+        func space(default id: UUID) -> Space {
+            Space(id: propose.spaceID, name: "S", urls: [], defaultIdentityID: id, orderIndex: 0, createdAt: .now, updatedAt: .now)
+        }
+
+        let vm = makeViewModel(propose: propose, space: space(default: other.id), deps: deps)
+        await vm.loadDefaultIdentity()
+        await vm.checkServerStatus()
+        #expect(vm.shouldExplainNotParticipating)
+        #expect(!vm.myHonorSigned)
+
+        await vm.updateSpace(space(default: me.id))
+        #expect(vm.participatingIdentity?.id == me.id)
+        #expect(!vm.shouldExplainNotParticipating)
+        // Only if the identity was loaded before the check.
+        #expect(vm.myHonorSigned)
+    }
+
     // MARK: - otherParticipantNames
 
     @Test func testOtherParticipantNamesShowsBothKeysWhenNoIdentity() {

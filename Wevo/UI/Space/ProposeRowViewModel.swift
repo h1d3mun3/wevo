@@ -61,6 +61,20 @@ final class ProposeRowViewModel {
         defaultIdentity?.isReadOnly == true ? nil : defaultIdentity
     }
 
+    /// The signing identity, if it takes part in this propose.
+    var participatingIdentity: Identity? {
+        guard let identity = signingIdentity,
+              propose.allParticipantPublicKeys.contains(identity.publicKey) else { return nil }
+        return identity
+    }
+
+    /// Whether to say why Dissolve, Honor and Part are disabled: there is a default identity that can
+    /// sign, but it takes no part in this propose.
+    var shouldExplainNotParticipating: Bool {
+        (shouldShowDissolveButton || shouldShowHonorPartButtons)
+            && signingIdentity != nil && participatingIdentity == nil
+    }
+
     var shouldShowSignButton: Bool {
         guard !propose.isReadOnly, let identity = signingIdentity else { return false }
         let canSign = CanSignProposeUseCaseImpl().execute(identity: identity, propose: propose)
@@ -76,17 +90,20 @@ final class ProposeRowViewModel {
     }
 
     var hasLocallyHonored: Bool {
-        guard let identity = defaultIdentity else { return false }
-        return identity.publicKey == propose.creatorPublicKey
-            ? propose.creatorHonorSignature != nil
-            : propose.counterpartyHonorSignature != nil
+        hasSignature(creator: propose.creatorHonorSignature, counterparty: propose.counterpartyHonorSignature)
     }
 
     var hasLocallyParted: Bool {
-        guard let identity = defaultIdentity else { return false }
-        return identity.publicKey == propose.creatorPublicKey
-            ? propose.creatorPartSignature != nil
-            : propose.counterpartyPartSignature != nil
+        hasSignature(creator: propose.creatorPartSignature, counterparty: propose.counterpartyPartSignature)
+    }
+
+    /// Whether the default identity's own signature is there. Never for one that does not take part.
+    private func hasSignature(creator: String?, counterparty: String?) -> Bool {
+        switch defaultIdentity?.publicKey {
+        case propose.creatorPublicKey: creator != nil
+        case propose.counterpartyPublicKey: counterparty != nil
+        default: false
+        }
     }
 
     /// Status for the row's badge: like `localStatus` but every signature is re-verified against the
@@ -164,6 +181,15 @@ final class ProposeRowViewModel {
             serverStatus = .error(error.localizedDescription)
             isCheckingServer = false
         }
+    }
+
+    /// Takes over an edited space, whose servers and default identity may have changed.
+    func updateSpace(_ space: Space) async {
+        self.space = space
+        shareURL = nil
+        // First: the check asks what this identity has signed.
+        await loadDefaultIdentity()
+        await checkServerStatus()
     }
 
     func loadDefaultIdentity() async {
