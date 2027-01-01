@@ -180,6 +180,43 @@ struct ImportProposeUseCaseTests {
         #expect(mock.updatedPropose?.counterpartySignTimestamp == "2026-01-01T00:00:00Z")
     }
 
+    private typealias Field = WritableKeyPath<Propose, String?>
+    /// The signature and timestamp of every transition.
+    private let transitions: [(Field, Field)] = [
+        (\.counterpartySignSignature, \.counterpartySignTimestamp),
+        (\.counterpartyHonorSignature, \.counterpartyHonorTimestamp),
+        (\.counterpartyPartSignature, \.counterpartyPartTimestamp),
+        (\.counterpartyDissolveSignature, \.counterpartyDissolveTimestamp),
+        (\.creatorHonorSignature, \.creatorHonorTimestamp),
+        (\.creatorPartSignature, \.creatorPartTimestamp),
+        (\.creatorDissolveSignature, \.creatorDissolveTimestamp),
+    ]
+
+    /// They only make sense together, so the merged pair is always from one side.
+    @Test(arguments: [
+        (stored: ["local", "1"], incoming: [nil, "2"], merged: ["local", "1"]),
+        (stored: ["local", "1"], incoming: [nil, nil], merged: ["local", "1"]),
+        (stored: ["local", "1"], incoming: ["file", "2"], merged: ["file", "2"]),
+        (stored: [nil, nil], incoming: ["file", "2"], merged: ["file", "2"]),
+        (stored: [nil, nil], incoming: [nil, "2"], merged: [nil, nil]),
+    ] as [(stored: [String?], incoming: [String?], merged: [String?])])
+    func testMergeTakesASignatureAndItsTimestampTogether(
+        stored: [String?], incoming: [String?], merged: [String?]
+    ) throws {
+        for (signature, timestamp) in transitions {
+            let mock = MockProposeRepository()
+            var local = makePropose(), file = local
+            (local[keyPath: signature], local[keyPath: timestamp]) = (stored[0], stored[1])
+            (file[keyPath: signature], file[keyPath: timestamp]) = (incoming[0], incoming[1])
+            mock.fetchByIDResult = local
+
+            try makeUseCase(proposeRepository: mock).execute(propose: file, spaceID: UUID())
+
+            let result = try #require(mock.updatedPropose)
+            #expect([result[keyPath: signature], result[keyPath: timestamp]] == merged, "\(timestamp)")
+        }
+    }
+
     @Test func testMergeRejectsMismatchedCreatorKey() throws {
         // An incoming file reusing a known Propose ID but with a different creator key is a
         // forgery attempt: its signatures validate against the attacker's key, not the real one.

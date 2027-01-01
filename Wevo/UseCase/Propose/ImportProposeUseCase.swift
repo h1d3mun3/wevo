@@ -58,8 +58,8 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
     /// - If no local Propose with the same ID exists, creates a new one in the given space.
     /// - If a local Propose already exists (e.g. the creator receiving back a signed copy),
     ///   merges the incoming signatures into the existing record.
-    ///   Local `spaceID` and `message` are always preserved; incoming non-nil fields win for
-    ///   all signature fields so that signatures are never lost in either direction.
+    ///   Local `spaceID` and `message` are always preserved; an incoming signature wins
+    ///   together with its timestamp, so that signatures are never lost in either direction.
     func execute(propose: Propose, spaceID: UUID) throws {
         // Bind the displayed content to what the signatures actually commit to. `payloadHash` is the
         // value every signature is computed over, but it is decoded from the file independently of
@@ -94,20 +94,19 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
             }
 
             var merged = existing
-            merged.counterpartySignSignature = propose.counterpartySignSignature ?? existing.counterpartySignSignature
-            merged.counterpartySignTimestamp = propose.counterpartySignTimestamp ?? existing.counterpartySignTimestamp
-            merged.counterpartyHonorSignature = propose.counterpartyHonorSignature ?? existing.counterpartyHonorSignature
-            merged.counterpartyHonorTimestamp = propose.counterpartyHonorTimestamp ?? existing.counterpartyHonorTimestamp
-            merged.counterpartyPartSignature = propose.counterpartyPartSignature ?? existing.counterpartyPartSignature
-            merged.counterpartyPartTimestamp = propose.counterpartyPartTimestamp ?? existing.counterpartyPartTimestamp
-            merged.creatorHonorSignature = propose.creatorHonorSignature ?? existing.creatorHonorSignature
-            merged.creatorHonorTimestamp = propose.creatorHonorTimestamp ?? existing.creatorHonorTimestamp
-            merged.creatorPartSignature = propose.creatorPartSignature ?? existing.creatorPartSignature
-            merged.creatorPartTimestamp = propose.creatorPartTimestamp ?? existing.creatorPartTimestamp
-            merged.creatorDissolveSignature = propose.creatorDissolveSignature ?? existing.creatorDissolveSignature
-            merged.creatorDissolveTimestamp = propose.creatorDissolveTimestamp ?? existing.creatorDissolveTimestamp
-            merged.counterpartyDissolveSignature = propose.counterpartyDissolveSignature ?? existing.counterpartyDissolveSignature
-            merged.counterpartyDissolveTimestamp = propose.counterpartyDissolveTimestamp ?? existing.counterpartyDissolveTimestamp
+            /// Takes both from the file, or neither: the timestamp is part of what was signed.
+            func take(_ signature: WritableKeyPath<Propose, String?>, _ timestamp: WritableKeyPath<Propose, String?>) {
+                guard propose[keyPath: signature] != nil else { return }
+                merged[keyPath: signature] = propose[keyPath: signature]
+                merged[keyPath: timestamp] = propose[keyPath: timestamp]
+            }
+            take(\.counterpartySignSignature, \.counterpartySignTimestamp)
+            take(\.counterpartyHonorSignature, \.counterpartyHonorTimestamp)
+            take(\.counterpartyPartSignature, \.counterpartyPartTimestamp)
+            take(\.counterpartyDissolveSignature, \.counterpartyDissolveTimestamp)
+            take(\.creatorHonorSignature, \.creatorHonorTimestamp)
+            take(\.creatorPartSignature, \.creatorPartTimestamp)
+            take(\.creatorDissolveSignature, \.creatorDissolveTimestamp)
             merged.updatedAt = Date()
             do {
                 try proposeRepository.update(merged)
