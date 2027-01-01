@@ -97,7 +97,6 @@ struct KeychainTaggedTests {
         #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id) }
     }
 
-    /// Runs for no suite until a second one is added.
     @Test(arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
     func testKeyOfAnotherSuiteThanItsMetadataIsNotUsed(suiteID: SignatureSuiteID) throws {
         let services = makeServices()

@@ -10,10 +10,8 @@ import Testing
 
 /// The repositories for suites other than P-256 (Decision 0009).
 ///
-/// Records of a suite that no version knows are written directly to the store, as sync would. The
-/// tests of a suite that can be used are skipped until #154 adds one.
+/// Records of a suite that no version knows are written directly to the store, as sync would.
 struct TaggedRepositoryTests {
-    nonisolated private static let hasSuite = SignatureSuiteID(rawValue: "mldsa65-v1") != nil
     nonisolated private static let keys = SignedMessageV2Vectors.shared.keys.map(\.publicKey)
 
     private let container: ModelContainer
@@ -194,8 +192,7 @@ struct TaggedRepositoryTests {
 
     // MARK: - A suite that can be used
 
-    @Test(.enabled(if: hasSuite, "Needs the suite of #154"))
-    func testUsableProposeIsStoredAndOnlyItsSignaturesChange() throws {
+    @Test func testUsableProposeIsStoredAndOnlyItsSignaturesChange() throws {
         let original = propose()
         try proposes.create(original, spaceID: original.spaceID)
 
@@ -226,7 +223,7 @@ struct TaggedRepositoryTests {
         #expect(!updated.isReadOnly)
     }
 
-    @Test(.enabled(if: hasSuite, "Needs the suite of #154"), arguments: [
+    @Test(arguments: [
         { $0.suiteID = "" },
         { $0.suiteID = "p256-v1" },
         { $0.signatureVersion = 0 },
@@ -246,8 +243,7 @@ struct TaggedRepositoryTests {
         #expect(try proposes.fetch(by: original.id).isReadOnly)
     }
 
-    @Test(.enabled(if: hasSuite, "Needs the suite of #154"))
-    func testUsableContactCanBeChangedToAKeyOfTheSameSuiteOnly() throws {
+    @Test func testUsableContactCanBeChangedToAKeyOfTheSameSuiteOnly() throws {
         let id = UUID()
         try contacts.create(Contact(id: id, nickname: "Alice", publicKey: Self.keys[0], createdAt: createdAt))
         #expect(try !contacts.fetch(by: id).isReadOnly)

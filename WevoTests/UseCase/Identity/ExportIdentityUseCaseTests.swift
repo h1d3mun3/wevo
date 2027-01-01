@@ -73,7 +73,7 @@ struct ExportIdentityUseCaseTests {
         }
     }
 
-    @Test("Refuses a key that is not P-256 (runs for no suite until a second one is added)",
+    @Test("Refuses a key that is not P-256",
           arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
     func executeRefusesAnotherSuite(suiteID: SignatureSuiteID) throws {
         mockKeychainRepository.getPrivateKeyResult = try .make(suiteID)

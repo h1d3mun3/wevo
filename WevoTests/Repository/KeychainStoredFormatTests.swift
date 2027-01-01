@@ -166,7 +166,6 @@ extension KeychainRepositoryTests {
         #expect(throws: (any Error).self) { try repo.signMessage(Data("message".utf8), withIdentityId: id) }
     }
 
-    /// Runs for no suite until a second one is added.
     @Test(arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
     func testAnotherSuiteIsStoredAndUsedAsTagged(suiteID: SignatureSuiteID) throws {
         let repo = KeychainRepositoryImpl()

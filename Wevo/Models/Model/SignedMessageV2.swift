@@ -81,13 +81,7 @@ nonisolated enum SignedMessageV2 {
 
     /// The 1,952 raw bytes of an ML-DSA-65 public key written as its one canonical JWK.
     static func rawPublicKey(fromJWK jwk: String) throws -> Data {
-        struct Fields: Decodable { let pub: String }
-        // Writing the key again and comparing bytes rejects every other spelling, including bits
-        // set in the unused end of `pub`.
-        guard let fields = try? JSONDecoder().decode(Fields.self, from: Data(jwk.utf8)),
-              let raw = Data(base64URLEncoded: fields.pub),
-              raw.count == 1952,
-              jwk.utf8.elementsEqual(#"{"alg":"ML-DSA-65","kty":"AKP","pub":"\#(raw.base64URLEncodedString())"}"#.utf8) else {
+        guard let raw = MLDSA65SignatureSuite().rawPublicKey(from: jwk) else {
             throw InvalidInput.publicKey
         }
         return raw

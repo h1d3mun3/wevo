@@ -49,7 +49,7 @@ nonisolated struct PublicKeyMaterial {
         PublicKeyMaterial(publicKey)?.fingerprint ?? String(publicKey.prefix(16)) + "..."
     }
 
-    /// Throws if the signature is malformed.
+    /// False or an error if the signature is malformed.
     func isValidSignature(_ signature: Data, for message: Data) throws -> Bool {
         try suiteID.suite.isValidSignature(signature, for: message, rawPublicKey: rawBytes)
     }
