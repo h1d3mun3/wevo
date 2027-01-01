@@ -76,7 +76,7 @@ struct EditIdentityView: View {
         let useCase = EditIdentityUseCaseImpl(keychainRepository: deps.keychainRepository)
         
         do {
-            try useCase.execute(id: identity.id, newNickname: nickname)
+            try useCase.execute(identity, newNickname: nickname)
             
             await MainActor.run {
                 isSaving = false

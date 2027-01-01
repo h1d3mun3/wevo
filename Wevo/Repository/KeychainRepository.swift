@@ -65,7 +65,7 @@ protocol KeychainRepository {
     /// Overwrites the P-256 identity under this ID. If this throws, the previous one is still there,
     /// unless the error is `restoreFailed`.
     func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
-    func updateNickname(id: UUID, newNickname: String) throws
+    func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws
     func deleteAllIdentityKeys() throws
     func migrateKey(id: UUID) throws
@@ -509,51 +509,27 @@ final class KeychainRepositoryImpl: KeychainRepository {
     // MARK: - Update
     
     /// Update the nickname of an IdentityKey
-    func updateNickname(id: UUID, newNickname: String) throws {
-        let existingMetadata: IdentityMetadataKeychainItem
-        do {
-            existingMetadata = try getIdentityMetadata(id: id)
-        } catch KeychainError.itemNotFound {
-            return try updateTaggedNickname(id: id, newNickname: newNickname)
-        }
-
-        let encoder = JSONEncoder()
-        let updatedMetadata = IdentityMetadataKeychainItem(
-            id: id,
-            nickname: newNickname,
-            publicKey: existingMetadata.publicKey
-        )
-        let metadataData = try encoder.encode(updatedMetadata)
-
-        // Add synchronization flag to search criteria
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: p256MetadataService,
-            kSecAttrAccount as String: id.uuidString,
-            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny // Required
-        ]
-
-        let attributesToUpdate: [String: Any] = [
-            kSecValueData as String: metadataData
-        ]
-
-        let status = SecItemUpdate(query as CFDictionary, attributesToUpdate as CFDictionary)
-
-        guard status == errSecSuccess else {
-            if status == errSecItemNotFound {
-                throw KeychainError.itemNotFound
-            }
-            throw KeychainError.unhandledError(status: status)
+    func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws {
+        if isTagged {
+            let data = try taggedMetadataItems.data(id: id)
+            // This version cannot tell what a read-only one should look like.
+            guard !taggedIdentity(id: id, data: data).isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
+            try taggedMetadataItems.replace(try metadata(data, renamedTo: newNickname), id: id)
+        } else {
+            let data = try readRawKeychainData(service: p256MetadataService, account: id.uuidString)
+            // Throws for metadata that cannot be read, which is left as it is.
+            _ = try JSONDecoder().decode(IdentityMetadataKeychainItem.self, from: data)
+            try updateItem(try metadata(data, renamedTo: newNickname), service: p256MetadataService, id: id)
         }
     }
-    
-    private func updateTaggedNickname(id: UUID, newNickname: String) throws {
-        // Writing back a read-only one would drop anything that a later version stored with it.
-        let metadata = try usableTaggedMetadata(id: id)
-        let updated = TaggedMetadata(
-            id: metadata.id, nickname: newNickname, publicKey: metadata.publicKey, suite: metadata.suite
-        )
-        try taggedMetadataItems.replace(try JSONEncoder().encode(updated), id: id)
+
+    /// Changes nothing else, so that fields added by a later version stay.
+    private func metadata(_ data: Data, renamedTo nickname: String) throws -> Data {
+        guard var fields = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw KeychainError.invalidData
+        }
+        fields["nickname"] = nickname
+        return try JSONSerialization.data(withJSONObject: fields)
     }
 
     // MARK: - Delete

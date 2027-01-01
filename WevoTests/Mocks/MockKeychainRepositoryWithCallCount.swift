@@ -47,8 +47,8 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.getPrivateKey(id: id)
     }
 
-    func updateNickname(id: UUID, newNickname: String) throws {
-        try base.updateNickname(id: id, newNickname: newNickname)
+    func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws {
+        try base.updateNickname(id: id, isTagged: isTagged, newNickname: newNickname)
     }
 
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws {

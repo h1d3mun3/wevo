@@ -135,7 +135,7 @@ struct KeychainRepositoryTests {
         defer { cleanUp(repo: repo, ids: [id]) }
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
-        try repo.updateNickname(id: id, newNickname: "Bob")
+        try repo.updateNickname(id: id, isTagged: false, newNickname: "Bob")
 
         let identity = try repo.getIdentity(id: id)
         #expect(identity.nickname == "Bob")
@@ -145,7 +145,7 @@ struct KeychainRepositoryTests {
         let repo = makeRepository()
 
         #expect(throws: KeychainError.self) {
-            try repo.updateNickname(id: UUID(), newNickname: "Bob")
+            try repo.updateNickname(id: UUID(), isTagged: false, newNickname: "Bob")
         }
     }
 

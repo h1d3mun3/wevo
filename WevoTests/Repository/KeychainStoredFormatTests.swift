@@ -113,7 +113,7 @@ extension KeychainRepositoryTests {
         #expect(try storedItem(service: Self.privateKeyService, id: id) as NSDictionary == privateKeyItem)
         #expect(try storedItem(service: Self.metadataService, id: id) as NSDictionary == metadataItem)
 
-        try repo.updateNickname(id: id, newNickname: "Bob")
+        try repo.updateNickname(id: id, isTagged: false, newNickname: "Bob")
         #expect(try repo.getIdentity(id: id).publicKey == publicKey)
         #expect(try storedItem(service: Self.privateKeyService, id: id) as NSDictionary == privateKeyItem)
     }
@@ -176,7 +176,7 @@ extension KeychainRepositoryTests {
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
         #expect(try repo.getPrivateKey(id: id) == key)
-        try repo.updateNickname(id: id, newNickname: "Bob")
+        try repo.updateNickname(id: id, isTagged: true, newNickname: "Bob")
         let identity = try repo.getIdentity(id: id)
         #expect(identity.nickname == "Bob")
         #expect(try identity.publicKey == key.publicKey)

@@ -41,6 +41,7 @@ class MockKeychainRepository: KeychainRepository {
     var updateNicknameCalled = false
     var updateNicknameError: Error?
     var updatedNicknameID: UUID?
+    var updatedNicknameIsTagged: Bool?
     var updatedNicknameValue: String?
 
     // MARK: - deleteIdentityKey
@@ -136,9 +137,10 @@ class MockKeychainRepository: KeychainRepository {
         return result
     }
 
-    func updateNickname(id: UUID, newNickname: String) throws {
+    func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws {
         updateNicknameCalled = true
         updatedNicknameID = id
+        updatedNicknameIsTagged = isTagged
         updatedNicknameValue = newNickname
 
         if let error = updateNicknameError {
