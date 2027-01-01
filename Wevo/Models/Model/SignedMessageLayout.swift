@@ -10,7 +10,7 @@ import Foundation
 nonisolated enum SignedMessageLayout {
     /// `SignedMessage`, for P-256 keys only.
     case v1
-    /// `SignedMessageV2`, for ML-DSA-65 keys only.
+    /// `SignedMessageV2`, for the keys of any one later suite.
     case v2
 
     enum Unsupported: Error, LocalizedError {
@@ -36,7 +36,8 @@ nonisolated enum SignedMessageLayout {
             guard participantPublicKeys.allSatisfy(PublicKeyMaterial.isP256Key) else { throw Unsupported.versionDoesNotFitKeys }
             self = .v1
         case SignedMessageV2.signatureVersion:
-            guard participantPublicKeys.allSatisfy({ (try? SignedMessageV2.rawPublicKey(fromJWK: $0)) != nil }) else {
+            let suiteIDs = participantPublicKeys.map { PublicKeyMaterial($0)?.suiteID }
+            guard Set(suiteIDs).count == 1, !suiteIDs.contains(nil), !suiteIDs.contains(.p256V1) else {
                 throw Unsupported.versionDoesNotFitKeys
             }
             self = .v2
