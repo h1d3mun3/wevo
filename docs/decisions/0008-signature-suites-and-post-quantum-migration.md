@@ -201,6 +201,13 @@ newline) and canonical JSON (Apple and Linux JSON encoders can produce different
 - For v2, a received string that does not come back identical after parsing and rendering
   again is rejected.
 - Tests pin the round trip.
+- A new v2 propose gets a `createdAt` rounded to whole milliseconds
+  ([#154](https://www.github.com/h1d3mun3/wevo/issues/154)). Every v2 signature depends on it
+  through `proposalHash`, so a store or sync that cut off a finer value could change the string
+  and make them all fail to verify. v1 proposes keep their finer value.
+- Before the production schema is deployed, a check in the CloudKit development environment has to
+  show that `createdAt` survives sync ([#156](https://www.github.com/h1d3mun3/wevo/issues/156)).
+  If it does not, the string is stored in the model instead.
 
 ### Matching the same propose
 
@@ -215,9 +222,10 @@ newline) and canonical JSON (Apple and Linux JSON encoders can produce different
 - Before sending, the client checks which suites each server supports. It never falls back
   to P-256 silently. If no server supports the suite, the record stays on the device and
   the app says so.
-- The server side plans to report supported suites in `/info`
-  ([wevo-space#58](https://www.github.com/h1d3mun3/wevo-space/issues/58)). The shape of
-  that field is **not decided**.
+- A server reports the suites that it supports in `/info`
+  ([wevo-space#77](https://www.github.com/h1d3mun3/wevo-space/pull/77)). The field is
+  `signatureSuites`, an array of suite IDs. A server without it supports `p256-v1` only, and IDs
+  that the client does not know are ignored.
 
 ### Storage
 
@@ -248,6 +256,9 @@ newline) and canonical JSON (Apple and Linux JSON encoders can produce different
   to update.
 - For propose, contact and identity files, `version` follows the content: **1 for P-256,
   2 for a new suite**.
+- **2 means `mldsa65-v1` only. The next suite gets 3**
+  ([#154](https://www.github.com/h1d3mun3/wevo/issues/154)), so that a build that does not know it
+  asks the user to update.
 - New-suite identities can be **exported and imported in the encrypted form** (file
   `version` 2).
 
