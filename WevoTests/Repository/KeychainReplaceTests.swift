@@ -45,7 +45,7 @@ struct KeychainReplaceTests {
         let identity = try repo.getIdentity(id: id)
         #expect(identity.nickname == "Old Key")
         #expect(identity.publicKey == (try oldKey.publicKey))
-        #expect(try repo.getPrivateKey(id: id) == oldKey)
+        #expect(try repo.getPrivateKey(id: id, isTagged: false) == oldKey)
     }
 
     @Test(arguments: [true, false])
@@ -75,8 +75,8 @@ struct KeychainReplaceTests {
         let newKey = try importing(id: id, into: KeychainRepositoryImpl(services: services, writes: writes))
 
         #expect(try repo.getIdentity(id: id).nickname == "New Key")
-        #expect(try repo.getPrivateKey(id: id).bytes == newKey)
-        #expect(try repo.getIdentity(id: id).publicKey == (try repo.getPrivateKey(id: id).publicKey))
+        #expect(try repo.getPrivateKey(id: id, isTagged: false).bytes == newKey)
+        #expect(try repo.getIdentity(id: id).publicKey == (try repo.getPrivateKey(id: id, isTagged: false).publicKey))
     }
 
     @Test func testAFailedRestoreIsReported() throws {
@@ -98,7 +98,7 @@ struct KeychainReplaceTests {
         }
 
         #expect(updates == 3)
-        #expect(try repo.getPrivateKey(id: id) == oldKey)
+        #expect(try repo.getPrivateKey(id: id, isTagged: false) == oldKey)
     }
 
     /// So that the old key is still there if the app is killed between the two writes.
@@ -143,8 +143,8 @@ struct KeychainReplaceTests {
         #expect(throws: KeychainError.itemNotFound) { try KeychainItems(service: missing).data(id: id) }
 
         let newKey = try importing(id: id, into: repo)
-        #expect(try repo.getPrivateKey(id: id).bytes == newKey)
-        #expect(try repo.getIdentity(id: id).publicKey == (try repo.getPrivateKey(id: id).publicKey))
+        #expect(try repo.getPrivateKey(id: id, isTagged: false).bytes == newKey)
+        #expect(try repo.getIdentity(id: id).publicKey == (try repo.getPrivateKey(id: id, isTagged: false).publicKey))
     }
 
     @Test func testAFailedCreateLeavesNoMetadata() throws {

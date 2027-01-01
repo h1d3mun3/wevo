@@ -43,8 +43,8 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.getIdentities(id: id)
     }
 
-    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
-        try base.getPrivateKey(id: id)
+    func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial {
+        try base.getPrivateKey(id: id, isTagged: isTagged)
     }
 
     func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws {
@@ -63,8 +63,8 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.migrateKey(id: id)
     }
 
-    func signMessage(_ message: Data, withIdentityId identityId: UUID) throws -> String {
-        try base.signMessage(message, withIdentityId: identityId)
+    func signMessage(_ message: Data, as identity: Identity) throws -> String {
+        try base.signMessage(message, as: identity)
     }
 
     func verifySignature(_ signature: String, for message: Data, withPublicKeyString publicKeyString: String) throws -> Bool {

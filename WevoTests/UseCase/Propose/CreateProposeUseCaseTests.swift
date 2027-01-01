@@ -128,7 +128,7 @@ struct CreateProposeUseCaseTests {
         try await useCase.execute(identityID: identityID, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
 
         // Assert: signMessage was called with v1 format
-        #expect(mockKeychain.signMessageCalledWithIdentityID == identityID)
+        #expect(mockKeychain.signMessageCalledWithIdentity?.id == identityID)
         let signedMessage = mockKeychain.signMessageCalledWithMessage ?? ""
         #expect(signedMessage.hasPrefix("proposed."))
         #expect(signedMessage.contains(testKey("pubkey123")))  // creatorPublicKey embedded in message

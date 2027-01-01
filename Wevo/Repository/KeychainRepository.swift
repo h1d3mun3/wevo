@@ -59,7 +59,7 @@ protocol KeychainRepository {
     func getIdentity(id: UUID) throws -> Identity
     /// Every identity with this ID: sync can bring together a P-256 one and a tagged one.
     func getIdentities(id: UUID) throws -> [Identity]
-    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial
+    func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial
     /// Whether a P-256 private key is stored under this ID, with or without metadata.
     func hasUntaggedPrivateKey(id: UUID) throws -> Bool
     /// Overwrites the P-256 identity under this ID. If this throws, the previous one is still there,
@@ -69,7 +69,7 @@ protocol KeychainRepository {
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws
     func deleteAllIdentityKeys() throws
     func migrateKey(id: UUID) throws
-    func signMessage(_ message: Data, withIdentityId identityId: UUID) throws -> String
+    func signMessage(_ message: Data, as identity: Identity) throws -> String
     func verifySignature(_ signature: String, for message: Data, withPublicKeyString publicKeyString: String) throws -> Bool
 }
 
@@ -442,22 +442,23 @@ final class KeychainRepositoryImpl: KeychainRepository {
         return try JSONDecoder().decode(TaggedMetadata.self, from: data)
     }
 
-    /// Retrieve the private key
-    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
-        do {
-            return try getUntaggedPrivateKey(id: id)
-        } catch KeychainError.itemNotFound {
-            let metadata = try usableTaggedMetadata(id: id)
-            let key = try JSONDecoder().decode(TaggedPrivateKey.self, from: taggedPrivateKeyItems.data(id: id))
-            // The two items sync on their own, so they can disagree.
-            guard key.suite == metadata.suite, let suiteID = SignatureSuiteID(tag: key.suite, publicKeys: []) else {
-                throw ReadOnlyRecordError.cannotVerify
-            }
-            let material = PrivateKeyMaterial(suiteID: suiteID, bytes: key.privateKey)
-            // Nobody could verify what it signs as this identity.
-            guard (try? material.publicKey) == metadata.publicKey else { throw ReadOnlyRecordError.cannotVerify }
-            return material
+    /// Retrieve the private key. Another one with the same ID in the other store is not used.
+    func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial {
+        isTagged ? try getTaggedPrivateKey(id: id) : try getUntaggedPrivateKey(id: id)
+    }
+
+    /// Retrieve the private key of an Identity in a suite other than P-256
+    private func getTaggedPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
+        let metadata = try usableTaggedMetadata(id: id)
+        let key = try JSONDecoder().decode(TaggedPrivateKey.self, from: taggedPrivateKeyItems.data(id: id))
+        // The two items sync on their own, so they can disagree.
+        guard key.suite == metadata.suite, let suiteID = SignatureSuiteID(tag: key.suite, publicKeys: []) else {
+            throw ReadOnlyRecordError.cannotVerify
         }
+        let material = PrivateKeyMaterial(suiteID: suiteID, bytes: key.privateKey)
+        // Nobody could verify what it signs as this identity.
+        guard (try? material.publicKey) == metadata.publicKey else { throw ReadOnlyRecordError.cannotVerify }
+        return material
     }
 
     /// Retrieve the private key of a P-256 Identity
@@ -493,19 +494,6 @@ final class KeychainRepositoryImpl: KeychainRepository {
         return PrivateKeyMaterial(suiteID: .p256V1, bytes: privateKeyData.privateKey)
     }
     
-    /// Retrieve the IdentityKey for a specific ID
-    private func getIdentityKey(id: UUID) throws -> IdentityKeyChainItem {
-        let metadata = try getIdentityMetadata(id: id)
-        let privateKey = try getPrivateKey(id: id)
-        
-        return IdentityKeyChainItem(
-            id: metadata.id,
-            nickname: metadata.nickname,
-            privateKey: privateKey,
-            publicKey: metadata.publicKey
-        )
-    }
-
     // MARK: - Update
     
     /// Update the nickname of an IdentityKey
@@ -578,11 +566,11 @@ extension KeychainRepositoryImpl {
     /// Sign a message using the private key of the specified Identity
     /// - Parameters:
     ///   - message: The bytes to sign
-    ///   - identityId: ID of the Identity to use
+    ///   - identity: The Identity to sign as
     /// - Returns: Base64-encoded signature string
-    func signMessage(_ message: Data, withIdentityId identityId: UUID) throws -> String {
+    func signMessage(_ message: Data, as identity: Identity) throws -> String {
         // Retrieve the private key
-        let privateKey = try getPrivateKey(id: identityId)
+        let privateKey = try getPrivateKey(id: identity.id, isTagged: identity.isTagged)
 
         // Generate signature
         let signature = try privateKey.signature(for: message)

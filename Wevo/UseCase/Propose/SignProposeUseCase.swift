@@ -57,7 +57,7 @@ extension SignProposeUseCaseImpl: SignProposeUseCase {
         // Sign
         let signatureData = try keychainRepository.signMessage(
             signatureMessage,
-            withIdentityId: identity.id
+            as: identity
         )
 
         // Save locally first

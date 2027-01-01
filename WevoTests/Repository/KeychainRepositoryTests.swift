@@ -113,7 +113,7 @@ struct KeychainRepositoryTests {
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
-        let retrievedKey = try repo.getPrivateKey(id: id)
+        let retrievedKey = try repo.getPrivateKey(id: id, isTagged: false)
         #expect(retrievedKey == key)
     }
 
@@ -121,7 +121,7 @@ struct KeychainRepositoryTests {
         let repo = makeRepository()
 
         #expect(throws: KeychainError.self) {
-            try repo.getPrivateKey(id: UUID())
+            try repo.getPrivateKey(id: UUID(), isTagged: false)
         }
     }
 
@@ -173,7 +173,7 @@ struct KeychainRepositoryTests {
         try repo.deleteIdentityKey(id: id, isTagged: false)
 
         #expect(throws: KeychainError.itemNotFound) {
-            try repo.getPrivateKey(id: id)
+            try repo.getPrivateKey(id: id, isTagged: false)
         }
     }
 
@@ -212,7 +212,7 @@ struct KeychainRepositoryTests {
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
         let message = Data("Hello, World!".utf8)
-        let signature = try repo.signMessage(message, withIdentityId: id)
+        let signature = try repo.signMessage(message, as: repo.getIdentity(id: id))
 
         // Verify using JWK public key string
         let publicKeyString = try key.publicKey
@@ -230,7 +230,7 @@ struct KeychainRepositoryTests {
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
-        let signature = try repo.signMessage(Data("original".utf8), withIdentityId: id)
+        let signature = try repo.signMessage(Data("original".utf8), as: repo.getIdentity(id: id))
 
         let publicKeyString = try key.publicKey
         let isValid = try repo.verifySignature(signature, for: Data("tampered".utf8), withPublicKeyString: publicKeyString)
@@ -249,7 +249,7 @@ struct KeychainRepositoryTests {
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
         let message = Data("Hello".utf8)
-        let signature = try repo.signMessage(message, withIdentityId: id)
+        let signature = try repo.signMessage(message, as: repo.getIdentity(id: id))
 
         let wrongPublicKeyString = try wrongKey.publicKey
         let isValid = try repo.verifySignature(signature, for: message, withPublicKeyString: wrongPublicKeyString)
@@ -281,7 +281,7 @@ struct KeychainRepositoryTests {
         #expect(identity.id == id)
         #expect(identity.nickname == "Alice")
 
-        let retrievedKey = try repo.getPrivateKey(id: id)
+        let retrievedKey = try repo.getPrivateKey(id: id, isTagged: false)
         #expect(retrievedKey == key)
     }
 }

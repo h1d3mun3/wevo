@@ -67,7 +67,7 @@ class MockKeychainRepository: KeychainRepository {
     var signMessageError: Error?
     /// The message as text, which every v1 message is.
     var signMessageCalledWithMessage: String?
-    var signMessageCalledWithIdentityID: UUID?
+    var signMessageCalledWithIdentity: Identity?
 
     // MARK: - verifySignature
     var verifySignatureResult: Bool = true
@@ -127,7 +127,7 @@ class MockKeychainRepository: KeychainRepository {
         getAllIdentitiesResult.filter { $0.id == id }
     }
 
-    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
+    func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial {
         if let error = getPrivateKeyError {
             throw error
         }
@@ -175,9 +175,9 @@ class MockKeychainRepository: KeychainRepository {
         }
     }
 
-    func signMessage(_ message: Data, withIdentityId identityId: UUID) throws -> String {
+    func signMessage(_ message: Data, as identity: Identity) throws -> String {
         signMessageCalledWithMessage = String(decoding: message, as: UTF8.self)
-        signMessageCalledWithIdentityID = identityId
+        signMessageCalledWithIdentity = identity
 
         if let error = signMessageError {
             throw error

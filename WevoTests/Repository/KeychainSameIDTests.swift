@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Security
 import Testing
 @testable import Wevo
 
@@ -41,6 +42,20 @@ struct KeychainSameIDTests {
         ] {
             try KeychainItems(service: to).add(KeychainItems(service: from).data(id: id), id: id)
         }
+    }
+
+    private func identity(isTagged: Bool) throws -> Identity {
+        try #require(repo.getIdentities(id: id).first { $0.isTagged == isTagged })
+    }
+
+    private func delete(_ items: KeychainItems) throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: items.service,
+            kSecAttrAccount as String: id.uuidString,
+            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
+        ]
+        try #require(SecItemDelete(query as CFDictionary) == errSecSuccess)
     }
 
     private func fields(_ data: Data) throws -> NSDictionary {
@@ -98,6 +113,60 @@ struct KeychainSameIDTests {
         #expect(throws: (any Error).self) { try repo.updateNickname(id: id, isTagged: false, newNickname: "New") }
 
         #expect(try items.data(id: id) == Data(stored.utf8))
+    }
+
+    // MARK: - Private key
+
+    @Test func testEachIdentityHasItsOwnPrivateKey() throws {
+        defer { try? repo.deleteAllIdentityKeys() }
+        try createBoth()
+
+        #expect(try repo.getPrivateKey(id: id, isTagged: false) == p256Key)
+        #expect(try repo.getPrivateKey(id: id, isTagged: true) == taggedKey)
+    }
+
+    /// The other item may not have synced yet, or never will.
+    @Test(arguments: [false, true])
+    func testTheKeyOfTheOtherIsNotUsedWhenItsOwnIsMissing(isTagged: Bool) throws {
+        defer { try? repo.deleteAllIdentityKeys() }
+        try createBoth()
+        let identity = try identity(isTagged: isTagged)
+        try delete(privateKeyItems(isTagged: isTagged))
+
+        #expect(throws: KeychainError.itemNotFound) { try repo.getPrivateKey(id: id, isTagged: isTagged) }
+        #expect(throws: KeychainError.itemNotFound) { try repo.signMessage(Data("message".utf8), as: identity) }
+    }
+
+    @Test(arguments: [false, true])
+    func testSignsWithTheKeyOfTheChosenOne(isTagged: Bool) throws {
+        defer { try? repo.deleteAllIdentityKeys() }
+        try createBoth()
+        let identity = try identity(isTagged: isTagged)
+        let message = Data("message".utf8)
+
+        let signature = try repo.signMessage(message, as: identity)
+
+        #expect(repo.isValidSignature(signature, for: message, publicKey: try (isTagged ? taggedKey : p256Key).publicKey))
+    }
+
+    @Test func testExportTakesTheKeyOfTheChosenOne() throws {
+        defer { try? repo.deleteAllIdentityKeys() }
+        try createBoth()
+        let passphrase = "correct-horse-battery"
+        let useCase = ExportIdentityUseCaseImpl(keychainRepository: repo)
+
+        let url = try useCase.execute(identity: identity(isTagged: false), passphrase: passphrase)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let export = try ImportIdentityFromExportUseCaseImpl(keychainRepository: repo).readFromFile(url: url)
+        #expect(try IdentityExportCrypto.decrypt(
+            sealed: #require(Data(base64Encoded: export.sealed)), salt: #require(Data(base64Encoded: export.salt)),
+            iterations: export.iterations, passphrase: passphrase
+        ) == p256Key.bytes)
+
+        // Its key has no file format yet. The P-256 one must not be written in its place.
+        #expect(throws: PrivateKeyMaterial.UntaggedStorageError.notP256) {
+            try useCase.execute(identity: identity(isTagged: true), passphrase: passphrase)
+        }
     }
 }
 
