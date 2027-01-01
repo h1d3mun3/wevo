@@ -14,6 +14,8 @@ protocol ExportIdentityAsContactUseCase {
 struct ExportIdentityAsContactUseCaseImpl: ExportIdentityAsContactUseCase {
     func execute(identity: Identity) throws -> URL {
         guard !identity.isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
+        // Version 1 files are for P-256 only (Decision 0008), and there is no other one yet (#154).
+        guard !identity.isTagged else { throw PrivateKeyMaterial.UntaggedStorageError.notP256 }
         let exportData = ContactExportData(
             version: 1,
             publicKey: identity.publicKey,

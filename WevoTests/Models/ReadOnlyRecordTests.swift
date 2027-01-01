@@ -154,6 +154,25 @@ struct ReadOnlyRecordTests {
         #expect(!contacts.updateCalled)
     }
 
+    /// Files of version 1 are read as P-256 by every release.
+    @Test func testRecordsOfAnotherSuiteAreNotWrittenToFilesYet() {
+        let keys = SignedMessageV2Vectors.shared.keys.map(\.publicKey)
+        let propose = Propose(
+            id: UUID(), spaceID: UUID(), message: "message", creatorPublicKey: keys[0], creatorSignature: "sig",
+            counterpartyPublicKey: keys[1], signatureVersion: 2, createdAt: .now, updatedAt: .now, isTagged: true
+        )
+        let space = Space(
+            id: UUID(), name: "Space", url: "", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now
+        )
+        #expect(throws: SignedMessageLayout.Unsupported.notAvailable) {
+            try ExportProposeUseCaseImpl().execute(propose: propose, space: space)
+        }
+        let identity = Identity(id: UUID(), nickname: "Me", publicKey: keys[0], isTagged: true)
+        #expect(throws: PrivateKeyMaterial.UntaggedStorageError.notP256) {
+            try ExportIdentityAsContactUseCaseImpl().execute(identity: identity)
+        }
+    }
+
     @Test func testIdentityCannotBeExported() throws {
         let keychain = MockKeychainRepository()
         keychain.getPrivateKeyResult = try .make(.p256V1)
