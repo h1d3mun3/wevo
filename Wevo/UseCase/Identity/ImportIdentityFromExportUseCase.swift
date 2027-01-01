@@ -20,7 +20,7 @@ enum ImportIdentityFromExportUseCaseError: Error, LocalizedError {
     case mustBeDeletedFirst
     /// Another key, or one that cannot be read.
     case anotherKeyWouldBeLost
-    /// A private key without an identity is under this ID.
+    /// A private key without an identity is under this ID, and it is not the one in the file.
     case anotherPrivateKeyExists
     case legacyPlaintextUnsupported
     case decryptionFailed
@@ -174,13 +174,16 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
         let id = exportData.id
         // If this cannot be read, the repository still refuses an ID that is in use.
         if let reason = try? reasonNotToAdd(exportData) { throw reason }
-        guard try !keychainRepository.hasPrivateKey(id: id, isTagged: true) else {
-            throw ImportIdentityFromExportUseCaseError.anotherPrivateKeyExists
-        }
         do {
-            try keychainRepository.createIdentity(
-                id: id, nickname: exportData.nickname, publicKey: exportData.publicKey, privateKey: privateKey
-            )
+            if try keychainRepository.hasPrivateKey(id: id, isTagged: true) {
+                try keychainRepository.addMissingTaggedMetadata(id: id, nickname: exportData.nickname, privateKey: privateKey)
+            } else {
+                try keychainRepository.createIdentity(
+                    id: id, nickname: exportData.nickname, publicKey: exportData.publicKey, privateKey: privateKey
+                )
+            }
+        } catch KeychainError.anotherPrivateKey {
+            throw ImportIdentityFromExportUseCaseError.anotherPrivateKeyExists
         } catch KeychainError.duplicateItem {
             throw reasonForDuplicate(exportData)
         }

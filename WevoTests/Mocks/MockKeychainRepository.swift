@@ -144,6 +144,8 @@ class MockKeychainRepository: KeychainRepository {
         }
     }
 
+    func addMissingTaggedMetadata(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {}
+
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws {
         deleteIdentityKeyCalled = true
         deletedIdentityID = id

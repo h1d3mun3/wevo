@@ -47,6 +47,10 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.updateNickname(id: id, isTagged: isTagged, newNickname: newNickname)
     }
 
+    func addMissingTaggedMetadata(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
+        try base.addMissingTaggedMetadata(id: id, nickname: nickname, privateKey: privateKey)
+    }
+
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws {
         try base.deleteIdentityKey(id: id, isTagged: isTagged)
     }

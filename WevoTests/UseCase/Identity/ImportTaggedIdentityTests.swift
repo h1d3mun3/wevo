@@ -166,6 +166,10 @@ struct ImportTaggedIdentityOverExistingTests {
         }
 
         try expectRefused(with: .existingIdentityCannotBeReplaced)
+
+        // Also beside a tagged private key, which would otherwise only need its metadata.
+        try allItems[3].add(Data(#"{"privateKey":"\#(key.bytes.base64EncodedString())","suite":"mldsa65-v1"}"#.utf8), id: id)
+        try expectRefused(with: .existingIdentityCannotBeReplaced)
     }
 
     @Test func testTheSameIdentityIsAlreadyOnThisDevice() throws {
@@ -201,6 +205,17 @@ struct ImportTaggedIdentityOverExistingTests {
         // Nobody knows which key it is.
         try allItems[2].replace(Data("{}".utf8), id: id)
         try expectRefused(with: .anotherKeyWouldBeLost, "unreadable metadata")
+    }
+
+    @Test func testMissingMetadataIsAddedToTheSamePrivateKey() throws {
+        defer { try? repo.deleteAllIdentityKeys() }
+        let stored = Data(#"{"privateKey":"\#(key.bytes.base64EncodedString())","suite":"mldsa65-v1","later":1}"#.utf8)
+        try allItems[3].add(stored, id: id)
+
+        try importFile()
+
+        try expectUsable()
+        #expect(try allItems[3].data(id: id) == stored)
     }
 
     @Test func testAnotherPrivateKeyAloneIsRefused() throws {

@@ -51,6 +51,8 @@ enum KeychainError: Error, Equatable {
     case accessControlCreationFailed
     /// A replacement failed, and what it had changed could not be put back.
     case restoreFailed
+    /// The private key under this ID is not the expected one.
+    case anotherPrivateKey
 }
 
 /// A signature that was just made does not belong to the identity it was made for.
@@ -73,6 +75,9 @@ protocol KeychainRepository {
     /// unless the error is `restoreFailed`. The public key is as for `createIdentity`.
     func replaceIdentity(id: UUID, nickname: String, publicKey: String, privateKey: PrivateKeyMaterial) throws
     func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws
+    /// For a private key of a suite other than P-256 that is stored without its metadata, for example
+    /// because that did not sync. Throws `anotherPrivateKey` if the stored one is not `privateKey`.
+    func addMissingTaggedMetadata(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws
     func deleteAllIdentityKeys() throws
     func migrateKey(id: UUID) throws
@@ -205,6 +210,21 @@ final class KeychainRepositoryImpl: KeychainRepository {
             try? deleteItems(in: [taggedPrivateKeyItems.service], id: id)
             throw error
         }
+    }
+
+    func addMissingTaggedMetadata(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
+        let metadata = TaggedMetadata(
+            id: id, nickname: nickname, publicKey: try privateKey.publicKey, suite: privateKey.suiteID.rawValue
+        )
+        try requireNoItem(in: KeychainItems(service: p256MetadataService), id: id)
+        try requireNoItem(in: KeychainItems(service: p256PrivateKeyService), id: id)
+        let data = try taggedPrivateKeyItems.data(id: id)
+        guard let stored = try? JSONDecoder().decode(TaggedPrivateKey.self, from: data),
+              stored.suite == metadata.suite, stored.privateKey == privateKey.bytes else {
+            throw KeychainError.anotherPrivateKey
+        }
+        // Refuses metadata that is there.
+        try taggedMetadataItems.add(try JSONEncoder().encode(metadata), id: id)
     }
 
     /// A key without metadata counts too: its metadata may still have to sync.
