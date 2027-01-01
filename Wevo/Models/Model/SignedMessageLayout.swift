@@ -84,9 +84,4 @@ extension Propose {
             }
         }
     }
-
-    /// Call before making or checking a v1 message for this propose.
-    func requireV1Layout() throws {
-        guard try signedMessageLayout == .v1 else { throw SignedMessageLayout.Unsupported.notAvailable }
-    }
 }

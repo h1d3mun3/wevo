@@ -58,6 +58,9 @@ class MockKeychainRepository: KeychainRepository {
     var migrateKeyError: Error?
     var migrateKeyCalledWithID: UUID?
 
+    /// If set, signatures are made with this key and verified for real, and the results below are not used.
+    var realKey: PrivateKeyMaterial?
+
     // MARK: - signMessage
     var signMessageResult: String = ""
     var signMessageError: Error?
@@ -177,6 +180,9 @@ class MockKeychainRepository: KeychainRepository {
         if let error = signMessageError {
             throw error
         }
+        if let realKey {
+            return try realKey.signature(for: message).base64EncodedString()
+        }
         return signMessageResult
     }
 
@@ -184,6 +190,9 @@ class MockKeychainRepository: KeychainRepository {
         verifySignatureCalledWithMessages.append(String(decoding: message, as: UTF8.self))
         if let error = verifySignatureError {
             throw error
+        }
+        if realKey != nil {
+            return try KeychainRepositoryImpl().verifySignature(signature, for: message, withPublicKeyString: publicKeyString)
         }
         return verifySignatureResult
     }

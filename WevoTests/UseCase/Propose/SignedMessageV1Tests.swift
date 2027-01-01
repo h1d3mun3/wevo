@@ -158,6 +158,7 @@ struct SignedMessageV1Tests {
         let timestamp = try #require(asCreator ? saved.creatorHonorTimestamp : saved.counterpartyHonorTimestamp)
         let signed = try #require(keychain.signMessageCalledWithMessage)
         #expect(Data(signed.utf8) == Data(expected("honored", key, timestamp).utf8))
+        #expect(keychain.verifySignatureCalledWithMessages.isEmpty)
     }
 
     @Test(arguments: [true, false])

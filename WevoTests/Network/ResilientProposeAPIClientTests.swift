@@ -163,6 +163,49 @@ struct ResilientProposeAPIClientTests {
         }
     }
 
+    /// The signature is saved before it is sent, with either suite.
+    @Test(arguments: [1, 2])
+    func testSigningUseCasesAskForTheSuiteOfThePropose(version: Int) async throws {
+        let vectors = SignedMessageV2Vectors.shared, urls = ["https://old"]
+        let keychain: MockKeychainRepository
+        if version == 1 {
+            keychain = MockKeychainRepository()
+            keychain.getIdentityResult = Identity(id: UUID(), nickname: "Me", publicKey: testKey("bob"))
+        } else {
+            keychain = try .holding(vectors.keys[1])
+        }
+        let proposes = MockProposeRepository()
+        let proposed = version == 1 ? propose(version: 1) : try vectors.localPropose()
+        var signed = proposed
+        signed.counterpartySignSignature = vectors.operations[0].signature
+        signed.counterpartySignTimestamp = vectors.operations[0].timestamp
+
+        await expectServerOfSuite(version: version, request: "PATCH") {
+            var useCase = SignProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
+            useCase.servers = $0
+            try await useCase.execute(propose: proposed, identityID: UUID(), serverURLs: urls)
+        }
+        #expect(proposes.updatedPropose?.localStatus == .signed)
+        await expectServerOfSuite(version: version, request: "DELETE") {
+            var useCase = DissolveProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
+            useCase.servers = $0
+            try await useCase.execute(propose: proposed, identityID: UUID(), serverURLs: urls)
+        }
+        #expect(proposes.updatedPropose?.localStatus == .dissolved)
+        await expectServerOfSuite(version: version, request: "PATCH") {
+            var useCase = HonorProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
+            useCase.servers = $0
+            try await useCase.execute(propose: signed, identityID: UUID(), serverURLs: urls)
+        }
+        #expect(proposes.updatedPropose?.counterpartyHonorSignature != nil)
+        await expectServerOfSuite(version: version, request: "PATCH") {
+            var useCase = PartProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
+            useCase.servers = $0
+            try await useCase.execute(propose: signed, identityID: UUID(), serverURLs: urls)
+        }
+        #expect(proposes.updatedPropose?.localStatus == .parted)
+    }
+
     @Test func testSuiteOfAPropose() throws {
         #expect(try propose(version: 1).signatureSuiteID == .p256V1)
         // A P-256 propose with a key that cannot be verified goes where it always went.

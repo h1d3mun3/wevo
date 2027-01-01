@@ -36,8 +36,6 @@ struct SignedMessageLayoutTests {
         // Calls itself ML-DSA, but has P-256 coordinates.
         P256KeyVector.jwk.replacingOccurrences(of: #""EC""#, with: #""AKP""#),
     ]
-    /// Nothing is signed in v2 yet, either.
-    nonisolated private static let notV1 = mislabelled + [Case(version: 2, keys: [mldsaKeys[0], mldsaKeys[1]])]
 
     private func layout(_ version: Int, _ keys: [String]) -> SignedMessageLayout? {
         try? SignedMessageLayout(signatureVersion: version, participantPublicKeys: keys)
@@ -228,7 +226,7 @@ struct SignedMessageLayoutTests {
         #expect(propose(testCase, counterpartySigned: true).verifiedLocalStatus { _, _, _ in true } == .proposed)
     }
 
-    @Test(arguments: notV1)
+    @Test(arguments: mislabelled)
     func testNothingIsSigned(testCase: Case) async {
         let keychain = MockKeychainRepository()
         keychain.getIdentityResult = Identity(id: UUID(), nickname: "Me", publicKey: testCase.keys[1])

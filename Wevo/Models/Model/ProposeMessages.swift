@@ -67,6 +67,14 @@ struct ProposeMessages {
         guard isSigned(byCreatorOf: propose, verify: verify) else { throw UnverifiedProposeError() }
     }
 
+    /// For the user's own signature, which cannot be taken back. Throws also if the local status rests
+    /// on a v2 signature that is not valid: the user would answer something that never happened.
+    init(signing propose: Propose, verify: SignatureCheck) throws {
+        try self.init(addingTo: propose, verify: verify)
+        guard case .v2 = layout else { return }
+        guard propose.verifiedLocalStatus(verify: verify) == propose.localStatus else { throw UnverifiedProposeError() }
+    }
+
     /// Always true for v1.
     func isSigned(byCreatorOf propose: Propose, verify: SignatureCheck) -> Bool {
         guard case .v2(let proposed, _) = layout else { return true }
