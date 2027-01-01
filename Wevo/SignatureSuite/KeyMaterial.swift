@@ -25,12 +25,19 @@ nonisolated struct PublicKeyMaterial {
         return nil
     }
 
-    /// Whether v1 signatures by this key can be verified. The key's suite says so in every spelling
-    /// that releases accept, and it ignores `kty`, so a key that calls itself ML-DSA is refused here.
-    static func isP256Key(_ jwk: String) -> Bool {
+    /// The suite of a key that signatures can be verified with, or nil if it is not one. P-256 takes
+    /// every spelling that releases accept, and it ignores `kty`, so a key with its coordinates that
+    /// calls itself ML-DSA is refused here.
+    static func usableSuiteID(of jwk: String) -> SignatureSuiteID? {
         struct Fields: Decodable { let kty: String }
+        guard let suiteID = PublicKeyMaterial(jwk)?.suiteID else { return nil }
         let keyType = (try? JSONDecoder().decode(Fields.self, from: Data(jwk.utf8)))?.kty
-        return PublicKeyMaterial(jwk)?.suiteID == .p256V1 && keyType != "AKP"
+        return suiteID == .p256V1 && keyType == "AKP" ? nil : suiteID
+    }
+
+    /// Whether v1 signatures by this key can be verified.
+    static func isP256Key(_ jwk: String) -> Bool {
+        usableSuiteID(of: jwk) == .p256V1
     }
 
     /// First 16 bytes (128 bits) of SHA-256 of the raw key, as colon-separated hex.

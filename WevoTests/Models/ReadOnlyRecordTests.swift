@@ -154,16 +154,6 @@ struct ReadOnlyRecordTests {
         #expect(!contacts.updateCalled)
     }
 
-    /// Files of version 1 are read as P-256 by every release.
-    @Test func testIdentityOfAnotherSuiteIsNotWrittenAsAContactFileYet() {
-        let identity = Identity(
-            id: UUID(), nickname: "Me", publicKey: SignedMessageV2Vectors.shared.keys[0].publicKey, isTagged: true
-        )
-        #expect(throws: PrivateKeyMaterial.UntaggedStorageError.notP256) {
-            try ExportIdentityAsContactUseCaseImpl().execute(identity: identity)
-        }
-    }
-
     @Test func testIdentityCannotBeExported() throws {
         let keychain = MockKeychainRepository()
         keychain.getPrivateKeyResult = try .make(.p256V1)

@@ -14,10 +14,10 @@ protocol ExportIdentityAsContactUseCase {
 struct ExportIdentityAsContactUseCaseImpl: ExportIdentityAsContactUseCase {
     func execute(identity: Identity) throws -> URL {
         guard !identity.isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
-        // Version 1 files are for P-256 only (Decision 0008), and there is no other one yet (#154).
-        guard !identity.isTagged else { throw PrivateKeyMaterial.UntaggedStorageError.notP256 }
+        // Only a P-256 identity can have text that is no key. It is written as before.
+        let suiteID = PublicKeyMaterial(identity.publicKey)?.suiteID ?? .p256V1
         let exportData = ContactExportData(
-            version: 1,
+            version: suiteID.fileVersion,
             publicKey: identity.publicKey,
             exportedAt: Date()
         )

@@ -7,11 +7,14 @@ import Foundation
 import Testing
 @testable import Wevo
 
-/// Every way to give a contact a key takes the keys that v1 takes, and no others (#170).
+/// Every way to give a contact a key takes the keys that Wevo can verify with, and no others (#170).
 struct ContactPublicKeyTests {
-    nonisolated private static let usable = [P256KeyVector.jwk] + P256KeyVector.otherVerifiableSpellings
+    nonisolated private static let p256 = [P256KeyVector.jwk] + P256KeyVector.otherVerifiableSpellings
+    nonisolated private static let mldsa = SignedMessageV2Vectors.shared.keys[0].publicKey
     nonisolated private static let unusable = P256KeyVector.unverifiable + [
-        SignedMessageV2Vectors.shared.keys[0].publicKey,
+        // Any other spelling than the canonical one, and a key that is too short.
+        mldsa.replacingOccurrences(of: ",", with: ", "),
+        #"{"alg":"ML-DSA-65","kty":"AKP","pub":"AAAA"}"#,
         P256KeyVector.jwk.replacingOccurrences(of: #""EC""#, with: #""AKP""#),
     ]
 
@@ -28,19 +31,19 @@ struct ContactPublicKeyTests {
         Contact(id: UUID(), nickname: "Alice", publicKey: publicKey, createdAt: .now)
     }
 
-    private func importedFile(publicKey: String) throws -> ContactExportData {
+    private func importedFile(version: Int = 1, publicKey: String) throws -> ContactExportData {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("contact-\(UUID()).wevo-contact")
-        try encoder.encode(ContactExportData(version: 1, publicKey: publicKey, exportedAt: .now)).write(to: url)
+        try encoder.encode(ContactExportData(version: version, publicKey: publicKey, exportedAt: .now)).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         return try ImportContactFromExportUseCaseImpl(contactRepository: repository).readFromFile(url: url)
     }
 
     // MARK: - Usable keys, which are stored exactly as given
 
-    @Test(arguments: usable)
-    func testAcceptsEverySpelling(key: String) throws {
+    @Test(arguments: p256)
+    func testAcceptsEverySpellingOfAP256Key(key: String) throws {
         try CreateContactUseCaseImpl(contactRepository: repository).execute(nickname: "Alice", publicKey: key)
         #expect(repository.createdContact?.publicKey == key)
 
@@ -51,6 +54,12 @@ struct ContactPublicKeyTests {
         try ImportContactFromExportUseCaseImpl(contactRepository: repository)
             .execute(exportData: importedFile(publicKey: key), nickname: "Alice")
         #expect(repository.createdContact?.publicKey == key)
+    }
+
+    @Test func testImportsAnMLDSAKey() throws {
+        try ImportContactFromExportUseCaseImpl(contactRepository: repository)
+            .execute(exportData: importedFile(version: 2, publicKey: Self.mldsa), nickname: "Alice")
+        #expect(repository.createdContact?.publicKey == Self.mldsa)
     }
 
     // MARK: - Unusable keys
@@ -77,11 +86,22 @@ struct ContactPublicKeyTests {
 
     @Test(arguments: unusable)
     func testImportRefuses(key: String) {
-        #expect(throws: ImportFileError.unreadable) { try importedFile(publicKey: key) }
+        expectImportRefuses(version: 1, key: key)
+        expectImportRefuses(version: 2, key: key)
+    }
+
+    /// The version stands for the kind of key (Decision 0008).
+    @Test func testImportRefusesAKeyThatDoesNotFitTheVersion() {
+        expectImportRefuses(version: 1, key: Self.mldsa)
+        expectImportRefuses(version: 2, key: P256KeyVector.jwk)
+    }
+
+    private func expectImportRefuses(version: Int, key: String) {
+        #expect(throws: ImportFileError.unreadable) { try importedFile(version: version, publicKey: key) }
         // Without the check on reading.
         #expect(throws: ImportFileError.unreadable) {
             try ImportContactFromExportUseCaseImpl(contactRepository: repository)
-                .execute(exportData: ContactExportData(version: 1, publicKey: key, exportedAt: .now), nickname: "Alice")
+                .execute(exportData: ContactExportData(version: version, publicKey: key, exportedAt: .now), nickname: "Alice")
         }
         #expect(!repository.createCalled)
     }

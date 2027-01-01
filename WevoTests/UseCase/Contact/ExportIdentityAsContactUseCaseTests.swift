@@ -52,4 +52,20 @@ struct ExportIdentityAsContactUseCaseTests {
             _ = try JSONSerialization.jsonObject(with: data)
         }
     }
+
+    /// The names are permanent, and version 1 files are read by every release.
+    @Test(arguments: [(testKey("me"), 1), (SignedMessageV2Vectors.shared.keys[0].publicKey, 2)])
+    func testTheVersionStandsForTheKindOfKey(publicKey: String, version: Int) throws {
+        let identity = Identity(id: UUID(), nickname: "Alice", publicKey: publicKey, isTagged: version != 1)
+
+        let url = try ExportIdentityAsContactUseCaseImpl().execute(identity: identity)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let file = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        #expect(Set(file.keys) == ["version", "publicKey", "exportedAt"])
+        #expect(file["version"] as? Int == version)
+        #expect(file["publicKey"] as? String == publicKey)
+        let read = try ImportContactFromExportUseCaseImpl(contactRepository: MockContactRepository()).readFromFile(url: url)
+        #expect(read.publicKey == publicKey)
+    }
 }

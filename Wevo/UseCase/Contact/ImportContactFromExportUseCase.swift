@@ -19,9 +19,7 @@ struct ImportContactFromExportUseCaseImpl: ImportContactFromExportUseCase {
         let data = try readImportData(from: url)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let export = try decodeImportData(
-            ContactExportData.self, from: data, suites: [.p256V1], decoder: decoder
-        )
+        let export = try decodeImportData(ContactExportData.self, from: data, decoder: decoder)
         // Validate the untrusted file before it can be stored.
         try requireUsableKey(export)
         return export
@@ -38,8 +36,9 @@ struct ImportContactFromExportUseCaseImpl: ImportContactFromExportUseCase {
         try contactRepository.create(contact)
     }
 
+    /// The version stands for the kind of key (Decision 0008).
     private func requireUsableKey(_ export: ContactExportData) throws {
-        guard PublicKeyMaterial.isP256Key(export.publicKey) else {
+        guard PublicKeyMaterial.usableSuiteID(of: export.publicKey)?.fileVersion == export.version else {
             throw ImportFileError.unreadable
         }
     }
