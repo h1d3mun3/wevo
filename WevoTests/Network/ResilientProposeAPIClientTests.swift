@@ -163,15 +163,21 @@ struct ResilientProposeAPIClientTests {
         }
     }
 
-    @Test func testSuiteFollowsTheDeclaredVersion() throws {
+    @Test func testSuiteOfAPropose() throws {
         #expect(try propose(version: 1).signatureSuiteID == .p256V1)
         // A P-256 propose with a key that cannot be verified goes where it always went.
         #expect(try propose(version: 1, keys: ["unknown", testKey("bob")]).signatureSuiteID == .p256V1)
         #expect(try propose(version: 2).signatureSuiteID == .mldsa65V1)
-        #expect(try propose(version: 2, keys: [testKey("alice"), testKey("bob")]).signatureSuiteID == .mldsa65V1)
         for version in [0, 3] {
             #expect(throws: SignedMessageLayout.Unsupported.unknownVersion) { try propose(version: version).signatureSuiteID }
         }
+    }
+
+    /// Version 2 is a message layout, not a suite, so only the creator's key tells the suite.
+    @Test(arguments: [testKey("alice"), P256KeyVector.rawBase64, "unknown", ""])
+    func testVersion2WithoutAKeyOfANewSuiteHasNoSuite(creatorKey: String) {
+        let propose = propose(version: 2, keys: [creatorKey, SignedMessageV2Vectors.shared.keys[1].publicKey])
+        #expect(throws: SignedMessageLayout.Unsupported.versionDoesNotFitKeys) { try propose.signatureSuiteID }
     }
 
     // MARK: - Number of requests
