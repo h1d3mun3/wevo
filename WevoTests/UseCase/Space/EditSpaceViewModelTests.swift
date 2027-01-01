@@ -114,8 +114,11 @@ struct EditSpaceViewModelTests {
         #expect(vm.selectedIdentity?.id == defaultID)
     }
 
-    @Test(arguments: [nil, KeychainError.unhandledError(status: -1)] as [KeychainError?])
-    func testDefaultIdentityThatCannotBeFoundIsKept(error: KeychainError?) async {
+    @Test(arguments: [
+        (nil, "Not found on this device"),
+        (.unhandledError(status: -1), "Could not be read"),
+    ] as [(KeychainError?, String)])
+    func testDefaultIdentityThatCannotBeFoundIsKept(error: KeychainError?, text: String) async {
         let space = makeSpace(defaultIdentityID: UUID())
         let deps = MockDependencyContainer()
         (deps.keychainRepository as! MockKeychainRepository).getAllIdentitiesError = error
@@ -124,13 +127,23 @@ struct EditSpaceViewModelTests {
 
         let vm = makeViewModel(space: space, deps: deps)
         vm.loadIdentities()
-        #expect(vm.isDefaultIdentityMissing)
+        #expect(vm.noIdentityText == text)
         #expect(!vm.canSave)
 
         vm.name = "New name"
         await vm.saveChanges()
         #expect(spaces.updatedSpace?.name == "New name")
         #expect(spaces.updatedSpace?.defaultIdentityID == space.defaultIdentityID)
+    }
+
+    @Test func testNoDefaultIdentityIsNoneEvenIfIdentitiesCannotBeRead() {
+        let deps = MockDependencyContainer()
+        (deps.keychainRepository as! MockKeychainRepository).getAllIdentitiesError = KeychainError.invalidData
+
+        let vm = makeViewModel(space: makeSpace(defaultIdentityID: nil), deps: deps)
+        vm.loadIdentities()
+
+        #expect(vm.noIdentityText == "None")
     }
 
     /// It is not offered, but saving something else must not clear it.
