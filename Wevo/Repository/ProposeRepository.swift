@@ -26,6 +26,9 @@ protocol ProposeRepository {
     func fetch(by id: UUID) throws -> Propose
     /// The stored copy of `propose`, and never another kind of propose with the same ID.
     func fetchLatest(of propose: Propose) throws -> Propose
+    /// The stored propose with the ID of one that was received, which says nothing about where it is
+    /// stored. Never another kind of propose.
+    func fetchExisting(for received: Propose) throws -> Propose
     func update(_ propose: Propose) throws
     func delete(_ propose: Propose) throws
     func deleteAll(for spaceID: UUID) throws
@@ -35,6 +38,10 @@ extension ProposeRepository {
     /// A repository of one kind has nothing to tell apart.
     func fetchLatest(of propose: Propose) throws -> Propose {
         try fetch(by: propose.id)
+    }
+
+    func fetchExisting(for received: Propose) throws -> Propose {
+        try fetch(by: received.id)
     }
 }
 

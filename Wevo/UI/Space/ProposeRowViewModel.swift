@@ -112,9 +112,7 @@ final class ProposeRowViewModel {
     /// gating (Sign/Honor/Part buttons) still keys off `localStatus`, which reflects this device's
     /// own local writes.
     var displayStatus: ProposeStatus {
-        propose.verifiedLocalStatus { signature, message, publicKey in
-            (try? deps.keychainRepository.verifySignature(signature, for: message, withPublicKeyString: publicKey)) == true
-        }
+        propose.verifiedLocalStatus(verify: deps.keychainRepository.isValidSignature)
     }
 
     init(propose: Propose, space: Space, deps: any DependencyContainer, apiClient: ProposeAPIClientProtocol? = nil) {
@@ -334,7 +332,7 @@ final class ProposeRowViewModel {
 
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: deps.proposeRepository, keychainRepository: deps.keychainRepository)
         do {
-            try useCase.execute(proposeID: propose.id, serverPropose: serverPropose)
+            try useCase.execute(propose: propose, serverPropose: serverPropose)
             if let latest = try? deps.proposeRepository.fetchLatest(of: propose) {
                 self.propose = latest
             }

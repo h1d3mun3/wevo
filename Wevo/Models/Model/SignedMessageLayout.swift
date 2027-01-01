@@ -17,7 +17,10 @@ nonisolated enum SignedMessageLayout {
         case unknownVersion
         /// The version does not go with the suite of every participant.
         case versionDoesNotFitKeys
-        /// The app cannot make or check signatures in this layout yet (#154).
+        case mixedSuites
+        /// Not allowed from v2 on.
+        case creatorIsCounterparty
+        /// The app cannot do this with the layout yet (#154).
         case notAvailable
 
         var errorDescription: String? {
@@ -26,23 +29,30 @@ nonisolated enum SignedMessageLayout {
                 return "This Propose uses a signature format that this version of Wevo does not support. Please update the app."
             case .versionDoesNotFitKeys:
                 return "The keys of this Propose's participants cannot be used with its signature format."
+            case .mixedSuites:
+                return "The participants of this Propose have different kinds of keys. Everyone needs the same kind."
+            case .creatorIsCounterparty:
+                return "The creator of a Propose cannot also be its counterparty."
             }
         }
     }
 
-    init(signatureVersion: Int, participantPublicKeys: [String]) throws {
-        switch signatureVersion {
-        case 1:
-            guard participantPublicKeys.allSatisfy(PublicKeyMaterial.isP256Key) else { throw Unsupported.versionDoesNotFitKeys }
+    /// The creator's key comes first.
+    init(signatureVersion: Int, participantPublicKeys keys: [String]) throws {
+        guard [1, SignedMessageV2.signatureVersion].contains(signatureVersion) else { throw Unsupported.unknownVersion }
+
+        let suiteIDs = keys.map { PublicKeyMaterial($0)?.suiteID }
+        // No version fits such keys. A key of no known suite is left to the checks below.
+        guard suiteIDs.contains(nil) || Set(suiteIDs).count == 1 else { throw Unsupported.mixedSuites }
+
+        if signatureVersion == 1 {
+            // Accepts more spellings of a key than the suite does.
+            guard keys.allSatisfy(PublicKeyMaterial.isP256Key) else { throw Unsupported.versionDoesNotFitKeys }
             self = .v1
-        case SignedMessageV2.signatureVersion:
-            let suiteIDs = participantPublicKeys.map { PublicKeyMaterial($0)?.suiteID }
-            guard Set(suiteIDs).count == 1, !suiteIDs.contains(nil), !suiteIDs.contains(.p256V1) else {
-                throw Unsupported.versionDoesNotFitKeys
-            }
+        } else {
+            guard !suiteIDs.contains(nil), !suiteIDs.contains(.p256V1) else { throw Unsupported.versionDoesNotFitKeys }
+            guard !keys.dropFirst().contains(keys[0]) else { throw Unsupported.creatorIsCounterparty }
             self = .v2
-        default:
-            throw Unsupported.unknownVersion
         }
     }
 }

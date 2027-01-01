@@ -231,7 +231,7 @@ struct ProposeFieldPreservationTests {
         try MergeServerSignaturesIntoLocalProposeUseCaseImpl(
             proposeRepository: repository,
             keychainRepository: MockKeychainRepository()
-        ).execute(proposeID: before.id, serverPropose: serverPropose)
+        ).execute(propose: before, serverPropose: serverPropose)
 
         let saved = try #require(repository.updatedPropose)
         var expected = before

@@ -73,7 +73,7 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
         // Verify all signatures in the incoming Propose before touching local storage
         try verifyAllSignatures(in: propose)
 
-        if let existing = try? proposeRepository.fetch(by: propose.id) {
+        if let existing = try? proposeRepository.fetchExisting(for: propose) {
             // The participants of a Propose are fixed at creation. `verifyAllSignatures` above
             // only proves the incoming signatures are valid *for the keys in the file*; it does
             // NOT prove they belong to the same agreement. Without this guard, an attacker who
@@ -92,6 +92,9 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
             guard existing.isSamePropose(as: propose) else {
                 throw ImportProposeUseCaseError.conflictingProposeIdentity
             }
+
+            // The file was verified above, but the stored propose keeps its own creator's signature.
+            _ = try ProposeMessages(addingTo: existing, verify: keychainRepository.isValidSignature)
 
             var merged = existing
             /// Takes both from the file, or neither: the timestamp is part of what was signed.
@@ -116,6 +119,9 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
         } else {
             do {
                 try proposeRepository.create(propose, spaceID: spaceID)
+            } catch ProposeRepositoryError.alreadyExists {
+                // One of another suite has the same ID.
+                throw ImportProposeUseCaseError.conflictingProposeIdentity
             } catch {
                 throw ImportProposeUseCaseError.failedToSave
             }
@@ -125,148 +131,39 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
     // MARK: - Signature Verification
 
     private func verifyAllSignatures(in propose: Propose) throws {
+        let messages: ProposeMessages
         do {
-            try propose.requireV1Layout()
+            messages = try ProposeMessages(propose)
         } catch {
             Logger.propose.warning("Import rejected: \(error, privacy: .public) \(propose.id, privacy: .private)")
             throw error
         }
 
         // Creator signature (always present — establishes authenticity of the Propose itself)
-        let creatorMessage = SignedMessage.proposed(
-            proposeID: propose.id,
-            contentHash: propose.payloadHash,
-            creatorPublicKey: propose.creatorPublicKey,
-            counterpartyPublicKeys: [propose.counterpartyPublicKey],
-            createdAt: propose.createdAt
-        )
-        guard verify(propose.creatorSignature, for: creatorMessage, publicKey: propose.creatorPublicKey) else {
+        guard keychainRepository.isValidSignature(
+            propose.creatorSignature, for: messages.proposed, publicKey: propose.creatorPublicKey
+        ) else {
             Logger.propose.warning("Import rejected: invalid creator signature \(propose.id, privacy: .private)")
             throw ImportProposeUseCaseError.invalidSignature
         }
 
-        // Counterparty sign signature
-        if let sig = propose.counterpartySignSignature {
-            guard let timestamp = propose.counterpartySignTimestamp else {
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-            let message = SignedMessage.operation(
-                .signed,
-                proposeID: propose.id,
-                contentHash: propose.payloadHash,
-                signerPublicKey: propose.counterpartyPublicKey,
-                timestamp: timestamp
-            )
-            guard verify(sig, for: message, publicKey: propose.counterpartyPublicKey) else {
-                Logger.propose.warning("Import rejected: invalid counterparty sign signature \(propose.id, privacy: .private)")
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-        }
-
-        // Counterparty honor signature
-        if let sig = propose.counterpartyHonorSignature {
-            guard let timestamp = propose.counterpartyHonorTimestamp else {
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-            let message = SignedMessage.operation(
-                .honored,
-                proposeID: propose.id,
-                contentHash: propose.payloadHash,
-                signerPublicKey: propose.counterpartyPublicKey,
-                timestamp: timestamp
-            )
-            guard verify(sig, for: message, publicKey: propose.counterpartyPublicKey) else {
-                Logger.propose.warning("Import rejected: invalid counterparty honor signature \(propose.id, privacy: .private)")
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-        }
-
-        // Counterparty part signature
-        if let sig = propose.counterpartyPartSignature {
-            guard let timestamp = propose.counterpartyPartTimestamp else {
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-            let message = SignedMessage.operation(
-                .parted,
-                proposeID: propose.id,
-                contentHash: propose.payloadHash,
-                signerPublicKey: propose.counterpartyPublicKey,
-                timestamp: timestamp
-            )
-            guard verify(sig, for: message, publicKey: propose.counterpartyPublicKey) else {
-                Logger.propose.warning("Import rejected: invalid counterparty part signature \(propose.id, privacy: .private)")
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-        }
-
-        // Creator honor signature
-        if let sig = propose.creatorHonorSignature {
-            guard let timestamp = propose.creatorHonorTimestamp else {
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-            let message = SignedMessage.operation(
-                .honored,
-                proposeID: propose.id,
-                contentHash: propose.payloadHash,
-                signerPublicKey: propose.creatorPublicKey,
-                timestamp: timestamp
-            )
-            guard verify(sig, for: message, publicKey: propose.creatorPublicKey) else {
-                Logger.propose.warning("Import rejected: invalid creator honor signature \(propose.id, privacy: .private)")
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-        }
-
-        // Creator part signature
-        if let sig = propose.creatorPartSignature {
-            guard let timestamp = propose.creatorPartTimestamp else {
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-            let message = SignedMessage.operation(
-                .parted,
-                proposeID: propose.id,
-                contentHash: propose.payloadHash,
-                signerPublicKey: propose.creatorPublicKey,
-                timestamp: timestamp
-            )
-            guard verify(sig, for: message, publicKey: propose.creatorPublicKey) else {
-                Logger.propose.warning("Import rejected: invalid creator part signature \(propose.id, privacy: .private)")
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-        }
-
-        // Creator dissolve signature
-        if let sig = propose.creatorDissolveSignature {
-            guard let timestamp = propose.creatorDissolveTimestamp else {
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-            let message = SignedMessage.operation(
-                .dissolved,
-                proposeID: propose.id,
-                contentHash: propose.payloadHash,
-                signerPublicKey: propose.creatorPublicKey,
-                timestamp: timestamp
-            )
-            guard verify(sig, for: message, publicKey: propose.creatorPublicKey) else {
-                Logger.propose.warning("Import rejected: invalid creator dissolve signature \(propose.id, privacy: .private)")
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-        }
-
-        // Counterparty dissolve signature
-        if let sig = propose.counterpartyDissolveSignature {
-            guard let timestamp = propose.counterpartyDissolveTimestamp else {
-                throw ImportProposeUseCaseError.invalidSignature
-            }
-            let message = SignedMessage.operation(
-                .dissolved,
-                proposeID: propose.id,
-                contentHash: propose.payloadHash,
-                signerPublicKey: propose.counterpartyPublicKey,
-                timestamp: timestamp
-            )
-            guard verify(sig, for: message, publicKey: propose.counterpartyPublicKey) else {
-                Logger.propose.warning("Import rejected: invalid counterparty dissolve signature \(propose.id, privacy: .private)")
+        let creator = propose.creatorPublicKey, counterparty = propose.counterpartyPublicKey
+        let signatures: [(verb: SignedMessage.Verb, signer: String, signature: String?, timestamp: String?)] = [
+            (.signed, counterparty, propose.counterpartySignSignature, propose.counterpartySignTimestamp),
+            (.honored, counterparty, propose.counterpartyHonorSignature, propose.counterpartyHonorTimestamp),
+            (.parted, counterparty, propose.counterpartyPartSignature, propose.counterpartyPartTimestamp),
+            (.honored, creator, propose.creatorHonorSignature, propose.creatorHonorTimestamp),
+            (.parted, creator, propose.creatorPartSignature, propose.creatorPartTimestamp),
+            (.dissolved, creator, propose.creatorDissolveSignature, propose.creatorDissolveTimestamp),
+            (.dissolved, counterparty, propose.counterpartyDissolveSignature, propose.counterpartyDissolveTimestamp),
+        ]
+        for (verb, signer, signature, timestamp) in signatures {
+            guard let signature else { continue }
+            guard let timestamp,
+                  let message = try? messages.operation(verb, signerPublicKey: signer, timestamp: timestamp),
+                  keychainRepository.isValidSignature(signature, for: message, publicKey: signer) else {
+                let role = signer == creator ? "creator" : "counterparty"
+                Logger.propose.warning("Import rejected: invalid \(role, privacy: .public) '\(verb.rawValue, privacy: .public)' signature \(propose.id, privacy: .private)")
                 throw ImportProposeUseCaseError.invalidSignature
             }
         }
@@ -296,10 +193,5 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
             }
         }
         return exportData
-    }
-
-    /// Returns true only if the signature is cryptographically valid. Any error (malformed data etc.) is treated as invalid.
-    private func verify(_ signature: String, for message: Data, publicKey: String) -> Bool {
-        (try? keychainRepository.verifySignature(signature, for: message, withPublicKeyString: publicKey)) == true
     }
 }

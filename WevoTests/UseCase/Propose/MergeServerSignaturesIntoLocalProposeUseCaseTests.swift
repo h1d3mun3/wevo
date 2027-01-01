@@ -72,7 +72,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: mockRepository, keychainRepository: mockKeychain)
 
         // Act
-        try useCase.execute(proposeID: proposeID, serverPropose: makeServerPropose(proposeID: proposeID))
+        try useCase.execute(propose: makePropose(id: proposeID), serverPropose: makeServerPropose(proposeID: proposeID))
 
         // Assert: counterpartySignSignature is set
         #expect(mockRepository.fetchByIDCalledWithID == proposeID)
@@ -90,7 +90,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: mockRepository, keychainRepository: mockKeychain)
 
         // Act
-        try useCase.execute(proposeID: proposeID, serverPropose: makeServerPropose(proposeID: proposeID, signTimestamp: "2026-03-01T00:00:00Z"))
+        try useCase.execute(propose: makePropose(id: proposeID), serverPropose: makeServerPropose(proposeID: proposeID, signTimestamp: "2026-03-01T00:00:00Z"))
 
         // Assert: counterpartySignTimestamp is set
         #expect(mockRepository.updatedPropose?.counterpartySignTimestamp == "2026-03-01T00:00:00Z")
@@ -106,7 +106,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: mockRepository, keychainRepository: mockKeychain)
 
         // Act
-        try useCase.execute(proposeID: proposeID, serverPropose: makeServerPropose(proposeID: proposeID))
+        try useCase.execute(propose: makePropose(id: proposeID), serverPropose: makeServerPropose(proposeID: proposeID))
 
         // Assert: status is signed after signing
         #expect(mockRepository.updatedPropose?.localStatus == .signed)
@@ -123,7 +123,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
 
         // Act
         try useCase.execute(
-            proposeID: proposeID,
+            propose: makePropose(id: proposeID),
             serverPropose: makeServerPropose(proposeID: proposeID, counterpartyPublicKey: testKey("cpartyKey"))
         )
 
@@ -141,7 +141,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
 
         // Act & Assert
         #expect(throws: NSError.self) {
-            try useCase.execute(proposeID: UUID(), serverPropose: makeServerPropose(proposeID: UUID()))
+            try useCase.execute(propose: makePropose(id: UUID()), serverPropose: makeServerPropose(proposeID: UUID()))
         }
     }
 
@@ -157,7 +157,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
 
         // Act & Assert
         #expect(throws: NSError.self) {
-            try useCase.execute(proposeID: proposeID, serverPropose: makeServerPropose(proposeID: proposeID))
+            try useCase.execute(propose: makePropose(id: proposeID), serverPropose: makeServerPropose(proposeID: proposeID))
         }
     }
 
@@ -205,7 +205,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: mockRepository, keychainRepository: mockKeychain)
 
         // Act
-        try useCase.execute(proposeID: proposeID, serverPropose: serverPropose)
+        try useCase.execute(propose: makePropose(id: proposeID), serverPropose: serverPropose)
 
         // Assert: local honor signatures are preserved
         #expect(mockRepository.updatedPropose?.counterpartyHonorSignature == "localHonorSig")
@@ -258,7 +258,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: mockRepository, keychainRepository: mockKeychain)
 
         // Act
-        try useCase.execute(proposeID: proposeID, serverPropose: serverPropose)
+        try useCase.execute(propose: makePropose(id: proposeID), serverPropose: serverPropose)
 
         // Assert: local part signatures are preserved
         #expect(mockRepository.updatedPropose?.counterpartyPartSignature == "localPartSig")
@@ -298,7 +298,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         )
 
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: mockRepository, keychainRepository: mockKeychain)
-        try useCase.execute(proposeID: proposeID, serverPropose: serverPropose)
+        try useCase.execute(propose: makePropose(id: proposeID), serverPropose: serverPropose)
 
         #expect(mockRepository.updatedPropose?.creatorDissolveSignature == "creatorDissolveSig")
         #expect(mockRepository.updatedPropose?.creatorDissolveTimestamp == "2026-03-01T00:00:00Z")
@@ -323,7 +323,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: mockRepository, keychainRepository: mockKeychain)
 
         #expect(throws: SignedMessageLayout.Unsupported.self) {
-            try useCase.execute(proposeID: proposeID, serverPropose: makeServerPropose(proposeID: proposeID))
+            try useCase.execute(propose: makePropose(id: proposeID), serverPropose: makeServerPropose(proposeID: proposeID))
         }
         #expect(mockRepository.updatedPropose == nil)
     }
@@ -357,7 +357,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: mockRepository, keychainRepository: mockKeychain)
 
         // Act
-        try useCase.execute(proposeID: proposeID, serverPropose: serverPropose)
+        try useCase.execute(propose: makePropose(id: proposeID), serverPropose: serverPropose)
 
         // Assert: server honor sig is applied
         #expect(mockRepository.updatedPropose?.counterpartyHonorSignature == "serverHonorSig")
@@ -378,7 +378,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         )
 
         // Act: server presents a (forged) counterparty signature
-        try useCase.execute(proposeID: proposeID, serverPropose: makeServerPropose(proposeID: proposeID))
+        try useCase.execute(propose: makePropose(id: proposeID), serverPropose: makeServerPropose(proposeID: proposeID))
 
         // Assert: the forged signature is rejected; local stays nil
         #expect(mockRepository.updatedPropose?.counterpartySignSignature == nil)
@@ -414,7 +414,7 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseTests {
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(
             proposeRepository: mockRepository, keychainRepository: KeychainRepositoryImpl()
         )
-        try useCase.execute(proposeID: proposeID, serverPropose: server)
+        try useCase.execute(propose: makePropose(id: proposeID), serverPropose: server)
 
         #expect(mockRepository.updatedPropose?.counterpartySignSignature == genuineSig)
         #expect(mockRepository.updatedPropose?.localStatus == .signed)
