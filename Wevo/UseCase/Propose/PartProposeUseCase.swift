@@ -13,6 +13,8 @@ protocol PartProposeUseCase {
 }
 
 enum PartProposeUseCaseError: Error {
+    /// The identity is not a participant (neither creator nor counterparty)
+    case notParticipant
     case statusIsNotSigned
 }
 
@@ -40,6 +42,13 @@ extension PartProposeUseCaseImpl: PartProposeUseCase {
         }
 
         let identity = try keychainRepository.getIdentity(id: identityID)
+
+        // Only creator or counterparty can part
+        let isCreator = identity.publicKey == propose.creatorPublicKey
+        guard isCreator || identity.publicKey == propose.counterpartyPublicKey else {
+            throw PartProposeUseCaseError.notParticipant
+        }
+
         try propose.requireV1Layout()
         let timestamp = ProposeAPIClient.iso8601String(from: Date())
 
@@ -53,7 +62,6 @@ extension PartProposeUseCaseImpl: PartProposeUseCase {
         let signature = try keychainRepository.signMessage(message, withIdentityId: identity.id)
 
         // Save locally first
-        let isCreator = identity.publicKey == propose.creatorPublicKey
         let updatedPropose = Propose(
             id: propose.id,
             spaceID: propose.spaceID,

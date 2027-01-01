@@ -170,6 +170,22 @@ struct HonorProposeUseCaseTests {
         #expect(mockRepo.updatedPropose?.creatorHonorSignature == nil)
     }
 
+    @Test func testNonParticipantChangesNothing() async {
+        let mockKeychain = MockKeychainRepository()
+        let mockAPI = MockProposeAPIClient()
+        let mockRepo = MockProposeRepository()
+        mockKeychain.getIdentityResult = Identity(id: UUID(), nickname: "Carol", publicKey: testKey("otherKey"))
+
+        let useCase = HonorProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
+
+        await #expect(throws: HonorProposeUseCaseError.notParticipant) {
+            try await useCase.execute(propose: makePropose(), identityID: UUID(), serverURLs: ["https://example.com"])
+        }
+        #expect(mockKeychain.signMessageCalledWithMessage == nil)
+        #expect(!mockRepo.updateCalled)
+        #expect(!mockAPI.honorProposeCalled)
+    }
+
     @Test func testThrowsWhenProposeIsNotSigned() async throws {
         let mockKeychain = MockKeychainRepository()
         let mockAPI = MockProposeAPIClient()
