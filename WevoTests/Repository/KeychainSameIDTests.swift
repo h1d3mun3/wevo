@@ -192,6 +192,51 @@ struct KeychainSameIDTests {
             propose.creatorSignature, for: try ProposeMessages(propose).proposed, publicKey: propose.creatorPublicKey
         ))
     }
+
+    // MARK: - Create and import
+
+    /// The metadata of the other may still have to sync.
+    @Test(arguments: [false, true])
+    func testCreateRefusesAnIDThatHasAPrivateKeyOfTheOtherKind(isTagged: Bool) throws {
+        defer { try? repo.deleteAllIdentityKeys() }
+        let stored = Data("{}".utf8)
+        try privateKeyItems(isTagged: !isTagged).add(stored, id: id)
+
+        #expect(throws: KeychainError.duplicateItem) {
+            try repo.createIdentity(id: id, nickname: "Alice", privateKey: isTagged ? taggedKey : p256Key)
+        }
+
+        #expect(try privateKeyItems(isTagged: !isTagged).data(id: id) == stored)
+        for items in [metadataItems(isTagged: false), metadataItems(isTagged: true), privateKeyItems(isTagged: isTagged)] {
+            #expect(throws: KeychainError.itemNotFound) { try items.data(id: id) }
+        }
+    }
+
+    /// Whether or not there is a P-256 identity to replace.
+    @Test(arguments: [false, true])
+    func testImportRefusesAnIDThatHasATaggedPrivateKey(hasP256: Bool) throws {
+        defer { try? repo.deleteAllIdentityKeys() }
+        if hasP256 { try repo.createIdentity(id: id, nickname: "Old Key", privateKey: p256Key) }
+        let stored = Data("{}".utf8)
+        try privateKeyItems(isTagged: true).add(stored, id: id)
+        let p256Items = [metadataItems(isTagged: false), privateKeyItems(isTagged: false)]
+        let before = p256Items.map { try? $0.data(id: id) }
+        let (export, _) = try ImportIdentityFromExportUseCaseTests.makeEncryptedExport(id: id, passphrase: "pass1234abcd")
+
+        for confirmed in [false, true] {
+            #expect(throws: ImportIdentityFromExportUseCaseError.existingIdentityCannotBeReplaced) {
+                try ImportIdentityFromExportUseCaseImpl(keychainRepository: repo)
+                    .execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: confirmed)
+            }
+        }
+        // Also without the check in the use case, which ignores a failed read.
+        #expect(throws: KeychainError.duplicateItem) {
+            try repo.replaceIdentity(id: id, nickname: "New Key", privateKey: .make(.p256V1))
+        }
+
+        #expect(p256Items.map { try? $0.data(id: id) } == before)
+        #expect(try privateKeyItems(isTagged: true).data(id: id) == stored)
+    }
 }
 
 #endif

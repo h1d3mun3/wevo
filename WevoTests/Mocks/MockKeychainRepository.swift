@@ -19,6 +19,7 @@ class MockKeychainRepository: KeychainRepository {
 
     // MARK: - replaceIdentity
     var hasUntaggedPrivateKeyResult = false
+    var hasTaggedPrivateKeyResult = false
     var replaceIdentityError: Error?
     var replacedIdentityID: UUID?
     var replacedNickname: String?
@@ -93,8 +94,8 @@ class MockKeychainRepository: KeychainRepository {
         }
     }
 
-    func hasUntaggedPrivateKey(id: UUID) throws -> Bool {
-        hasUntaggedPrivateKeyResult
+    func hasPrivateKey(id: UUID, isTagged: Bool) throws -> Bool {
+        isTagged ? hasTaggedPrivateKeyResult : hasUntaggedPrivateKeyResult
     }
 
     func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {

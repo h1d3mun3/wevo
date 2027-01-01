@@ -67,8 +67,8 @@ protocol KeychainRepository {
     /// Every identity with this ID: sync can bring together a P-256 one and a tagged one.
     func getIdentities(id: UUID) throws -> [Identity]
     func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial
-    /// Whether a P-256 private key is stored under this ID, with or without metadata.
-    func hasUntaggedPrivateKey(id: UUID) throws -> Bool
+    /// Whether a private key is stored under this ID, with or without metadata.
+    func hasPrivateKey(id: UUID, isTagged: Bool) throws -> Bool
     /// Overwrites the P-256 identity under this ID. If this throws, the previous one is still there,
     /// unless the error is `restoreFailed`.
     func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
@@ -143,7 +143,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
             )
             return
         }
-        try requireNoItem(in: taggedMetadataItems, id: id)
+        try requireNoTaggedItem(id: id)
         // A key without metadata is possible. Write nothing beside it.
         try requireNoItem(in: KeychainItems(service: p256PrivateKeyService), id: id)
 
@@ -179,6 +179,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
     /// that this version does not know.
     func createTaggedIdentity(id: UUID, nickname: String, publicKey: String, suite: String, privateKey: Data) throws {
         try requireNoItem(in: KeychainItems(service: p256MetadataService), id: id)
+        try requireNoItem(in: KeychainItems(service: p256PrivateKeyService), id: id)
         // Metadata can sync before its key. A key added and then rolled back here could sync and
         // remove that one on the other devices, so write nothing.
         try requireNoItem(in: taggedMetadataItems, id: id)
@@ -193,6 +194,12 @@ final class KeychainRepositoryImpl: KeychainRepository {
             try? deleteItems(in: [taggedPrivateKeyItems.service], id: id)
             throw error
         }
+    }
+
+    /// A key without metadata counts too: its metadata may still have to sync.
+    private func requireNoTaggedItem(id: UUID) throws {
+        try requireNoItem(in: taggedMetadataItems, id: id)
+        try requireNoItem(in: taggedPrivateKeyItems, id: id)
     }
 
     /// One ID must not name both a P-256 identity and another one.
@@ -272,8 +279,8 @@ final class KeychainRepositoryImpl: KeychainRepository {
 
     // MARK: - Replace
 
-    func hasUntaggedPrivateKey(id: UUID) throws -> Bool {
-        try storedData(service: p256PrivateKeyService, id: id) != nil
+    func hasPrivateKey(id: UUID, isTagged: Bool) throws -> Bool {
+        try storedData(service: isTagged ? taggedPrivateKeyItems.service : p256PrivateKeyService, id: id) != nil
     }
 
     /// Nothing is deleted. A delete would sync to the other devices, and a failed save after it would
@@ -282,7 +289,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
         let publicKey = try privateKey.publicKey
         let keyData = try encodedPrivateKey(try privateKey.untaggedP256Bytes)
         let metadataData = try encodedMetadata(id: id, nickname: nickname, publicKey: publicKey)
-        try requireNoItem(in: taggedMetadataItems, id: id)
+        try requireNoTaggedItem(id: id)
 
         let key = (service: p256PrivateKeyService, data: keyData,
                    previous: try storedData(service: p256PrivateKeyService, id: id))

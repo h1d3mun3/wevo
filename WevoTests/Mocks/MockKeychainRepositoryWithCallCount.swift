@@ -23,8 +23,8 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.createIdentity(id: id, nickname: nickname, privateKey: privateKey)
     }
 
-    func hasUntaggedPrivateKey(id: UUID) throws -> Bool {
-        try base.hasUntaggedPrivateKey(id: id)
+    func hasPrivateKey(id: UUID, isTagged: Bool) throws -> Bool {
+        try base.hasPrivateKey(id: id, isTagged: isTagged)
     }
 
     func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
