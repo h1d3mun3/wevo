@@ -76,7 +76,7 @@ struct ReadOnlyRecordTests {
                 counterparties: [ProposeCounterparty(publicKey: counterpartyKey)], createdAt: $0.createdAt, updatedAt: $0.updatedAt
             )
             try MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: proposes, keychainRepository: $1)
-                .execute(proposeID: $0.id, serverPropose: server)
+                .execute(propose: $0, serverPropose: server)
         }
         #expect(proposes.updatedPropose == nil)
     }

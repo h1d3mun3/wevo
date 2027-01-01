@@ -50,15 +50,9 @@ extension SignProposeUseCaseImpl: SignProposeUseCase {
             throw SignProposeUseCaseError.notCounterparty
         }
 
-        try propose.requireV1Layout()
+        let messages = try ProposeMessages(signing: propose, verify: keychainRepository.isValidSignature)
         let signTimestamp = ProposeAPIClient.iso8601String(from: Date())
-        let signatureMessage = SignedMessage.operation(
-            .signed,
-            proposeID: propose.id,
-            contentHash: propose.payloadHash,
-            signerPublicKey: identity.publicKey,
-            timestamp: signTimestamp
-        )
+        let signatureMessage = try messages.operation(.signed, signerPublicKey: identity.publicKey, timestamp: signTimestamp)
 
         // Sign
         let signatureData = try keychainRepository.signMessage(

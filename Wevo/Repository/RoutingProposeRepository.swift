@@ -54,6 +54,13 @@ final class RoutingProposeRepository: ProposeRepository {
         try repository(of: propose).fetchLatest(of: propose)
     }
 
+    func fetchExisting(for received: Propose) throws -> Propose {
+        switch try received.signedMessageLayout {
+        case .v1: try p256.fetch(by: received.id)
+        case .v2: try tagged.fetch(by: received.id)
+        }
+    }
+
     func update(_ propose: Propose) throws {
         try repository(of: propose).update(propose)
     }

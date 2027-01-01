@@ -26,15 +26,19 @@ nonisolated enum SignedMessageV2 {
         counterpartyPublicKeys: [String],
         createdAt: String
     ) throws -> Data {
-        let creator = try rawPublicKey(fromJWK: creatorPublicKey)
-        let counterparties = try counterpartyPublicKeys.map(rawPublicKey(fromJWK:))
+        let creatorKey = try key(creatorPublicKey)
+        let counterpartyKeys = try counterpartyPublicKeys.map(key)
+        guard counterpartyKeys.allSatisfy({ $0.suiteID == creatorKey.suiteID }) else { throw InvalidInput.publicKey }
+
+        let creator = creatorKey.rawBytes
+        let counterparties = counterpartyKeys.map(\.rawBytes)
         guard (1...64).contains(counterparties.count),
               Set(counterparties).count == counterparties.count,
               !counterparties.contains(creator) else {
             throw InvalidInput.counterparties
         }
 
-        var message = header("proposed")
+        var message = header("proposed", suiteID: creatorKey.suiteID)
         message.appendField(bytes(of: proposeID))
         message.appendField(try rawContentHash(fromHex: contentHash))
         message.appendField(creator)
@@ -61,30 +65,29 @@ nonisolated enum SignedMessageV2 {
     ) throws -> Data {
         guard proposalHash.count == SHA256.byteCount else { throw InvalidInput.proposalHash }
 
-        var message = header(verb.rawValue)
+        let signer = try key(signerPublicKey)
+        var message = header(verb.rawValue, suiteID: signer.suiteID)
         message.appendField(bytes(of: proposeID))
         message.appendField(proposalHash)
-        message.appendField(try rawPublicKey(fromJWK: signerPublicKey))
+        message.appendField(signer.rawBytes)
         message.appendField(try timestampBytes(timestamp))
         return message
     }
 
     // MARK: - Fields
 
-    private static func header(_ operation: String) -> Data {
+    private static func header(_ operation: String, suiteID: SignatureSuiteID) -> Data {
         var data = Data()
-        for text in ["wevo", String(signatureVersion), "mldsa65-v1", operation] {
+        for text in ["wevo", String(signatureVersion), suiteID.rawValue, operation] {
             data.appendField(Data(text.utf8))
         }
         return data
     }
 
-    /// The 1,952 raw bytes of an ML-DSA-65 public key written as its one canonical JWK.
-    static func rawPublicKey(fromJWK jwk: String) throws -> Data {
-        guard let raw = MLDSA65SignatureSuite().rawPublicKey(from: jwk) else {
-            throw InvalidInput.publicKey
-        }
-        return raw
+    /// A key and its suite, which the message names. Every suite but `p256-v1` uses this layout.
+    static func key(_ publicKey: String) throws -> PublicKeyMaterial {
+        guard let key = PublicKeyMaterial(publicKey), key.suiteID != .p256V1 else { throw InvalidInput.publicKey }
+        return key
     }
 
     /// Checks the form `YYYY-MM-DDTHH:MM:SS.sssZ`.

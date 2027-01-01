@@ -10,14 +10,17 @@ import Foundation
 nonisolated enum SignedMessageLayout {
     /// `SignedMessage`, for P-256 keys only.
     case v1
-    /// `SignedMessageV2`, for ML-DSA-65 keys only.
+    /// `SignedMessageV2`, for the keys of any one later suite.
     case v2
 
     enum Unsupported: Error, LocalizedError {
         case unknownVersion
         /// The version does not go with the suite of every participant.
         case versionDoesNotFitKeys
-        /// The app cannot make or check signatures in this layout yet (#154).
+        case mixedSuites
+        /// Not allowed from v2 on.
+        case creatorIsCounterparty
+        /// The app cannot do this with the layout yet (#154).
         case notAvailable
 
         var errorDescription: String? {
@@ -26,23 +29,46 @@ nonisolated enum SignedMessageLayout {
                 return "This Propose uses a signature format that this version of Wevo does not support. Please update the app."
             case .versionDoesNotFitKeys:
                 return "The keys of this Propose's participants cannot be used with its signature format."
+            case .mixedSuites:
+                return "The participants of this Propose have different kinds of keys. Everyone needs the same kind."
+            case .creatorIsCounterparty:
+                return "The creator of a Propose cannot also be its counterparty."
             }
         }
     }
 
-    init(signatureVersion: Int, participantPublicKeys: [String]) throws {
-        switch signatureVersion {
-        case 1:
-            guard participantPublicKeys.allSatisfy(PublicKeyMaterial.isP256Key) else { throw Unsupported.versionDoesNotFitKeys }
+    /// The creator's key comes first.
+    init(signatureVersion: Int, participantPublicKeys keys: [String]) throws {
+        guard [1, SignedMessageV2.signatureVersion].contains(signatureVersion) else { throw Unsupported.unknownVersion }
+
+        let suiteIDs = keys.map { PublicKeyMaterial($0)?.suiteID }
+        // No version fits such keys. A key of no known suite is left to the checks below.
+        guard suiteIDs.contains(nil) || Set(suiteIDs).count == 1 else { throw Unsupported.mixedSuites }
+
+        if signatureVersion == 1 {
+            // Accepts more spellings of a key than the suite does.
+            guard keys.allSatisfy(PublicKeyMaterial.isP256Key) else { throw Unsupported.versionDoesNotFitKeys }
             self = .v1
-        case SignedMessageV2.signatureVersion:
-            guard participantPublicKeys.allSatisfy({ (try? SignedMessageV2.rawPublicKey(fromJWK: $0)) != nil }) else {
-                throw Unsupported.versionDoesNotFitKeys
-            }
+        } else {
+            guard !suiteIDs.contains(nil), !suiteIDs.contains(.p256V1) else { throw Unsupported.versionDoesNotFitKeys }
+            guard !keys.dropFirst().contains(keys[0]) else { throw Unsupported.creatorIsCounterparty }
             self = .v2
-        default:
-            throw Unsupported.unknownVersion
         }
+    }
+}
+
+extension SignatureSuiteID {
+    /// The version of the proposes that this suite signs: v2 for every suite but the first.
+    nonisolated var signatureVersion: Int {
+        self == .p256V1 ? 1 : SignedMessageV2.signatureVersion
+    }
+}
+
+extension Date {
+    /// The instant that a signed message can name: whole milliseconds. So the stored date, the message
+    /// and what is sent agree, however a date is rendered later (Decision 0008).
+    var roundedToSignedMilliseconds: Date {
+        ProposeAPIClient.iso8601Date(from: ProposeAPIClient.iso8601String(from: self)) ?? self
     }
 }
 
@@ -72,10 +98,5 @@ extension Propose {
                 throw SignedMessageLayout.Unsupported.unknownVersion
             }
         }
-    }
-
-    /// Call before making or checking a v1 message for this propose.
-    func requireV1Layout() throws {
-        guard try signedMessageLayout == .v1 else { throw SignedMessageLayout.Unsupported.notAvailable }
     }
 }

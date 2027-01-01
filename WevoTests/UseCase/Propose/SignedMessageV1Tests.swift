@@ -158,6 +158,7 @@ struct SignedMessageV1Tests {
         let timestamp = try #require(asCreator ? saved.creatorHonorTimestamp : saved.counterpartyHonorTimestamp)
         let signed = try #require(keychain.signMessageCalledWithMessage)
         #expect(Data(signed.utf8) == Data(expected("honored", key, timestamp).utf8))
+        #expect(keychain.verifySignatureCalledWithMessages.isEmpty)
     }
 
     @Test(arguments: [true, false])
@@ -227,13 +228,26 @@ struct SignedMessageV1Tests {
         ]))
     }
 
+    /// The stored creator's signature is verified again for v2 only.
+    @Test func testImportIntoAStoredProposeVerifiesOnlyTheFile() throws {
+        let keychain = MockKeychainRepository()
+        let proposes = MockProposeRepository()
+        proposes.fetchByIDResult = unsignedPropose()
+        let useCase = ImportProposeUseCaseImpl(proposeRepository: proposes, keychainRepository: keychain)
+
+        try useCase.execute(propose: unsignedPropose(), spaceID: UUID())
+
+        #expect(proposes.updateCalled)
+        #expect(bytes(keychain.verifySignatureCalledWithMessages) == bytes([proposed]))
+    }
+
     @Test func testMergeVerifiesEveryServerMessage() throws {
         let keychain = MockKeychainRepository()
         let proposes = MockProposeRepository()
         proposes.fetchByIDResult = unsignedPropose()
         let useCase = MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: proposes, keychainRepository: keychain)
 
-        try useCase.execute(proposeID: proposeID, serverPropose: fullServerPropose())
+        try useCase.execute(propose: unsignedPropose(), serverPropose: fullServerPropose())
 
         #expect(bytes(keychain.verifySignatureCalledWithMessages) == bytes([
             expected("signed", counterpartyKey, signTS),

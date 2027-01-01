@@ -60,7 +60,7 @@ nonisolated struct HashedPropose: Codable, Identifiable {
     let contentHash: String
     /// Creator's public key (JWK format)
     let creatorPublicKey: String
-    /// Signature attached by the Creator at creation time (Base64 DER)
+    /// Signature attached by the Creator at creation time (Base64 of what the suite makes: DER for P-256)
     let creatorSignature: String
     /// List of counterparties (only 1 in PoC)
     let counterparties: [ProposeCounterparty]
@@ -80,7 +80,7 @@ nonisolated struct HashedPropose: Codable, Identifiable {
     let creatorDissolveTimestamp: String?
     /// Status managed by the server (reference value only)
     let status: ProposeStatus
-    /// Signature scheme version (v1 = signerPublicKey embedded in every signed message)
+    /// The layout of the signed messages, see `SignedMessageLayout`
     let signatureVersion: Int
     let createdAt: Date
     let updatedAt: Date

@@ -26,7 +26,7 @@ struct Propose: Codable, Identifiable {
     /// Public key of the user who created the Propose (JWK format)
     let creatorPublicKey: String
 
-    /// Signature attached by the Creator at creation time (Base64 DER)
+    /// Signature attached by the Creator at creation time (Base64 of what the suite makes: DER for P-256)
     let creatorSignature: String
 
     /// Counterparty's public key (JWK format)
@@ -74,9 +74,9 @@ struct Propose: Codable, Identifiable {
     /// Timestamp used in the Counterparty's dissolve message (ISO8601, nil = not dissolved by counterparty)
     var counterpartyDissolveTimestamp: String?
 
-    /// Signature scheme version applied to all signatures on this Propose
-    /// v1: all operations include a "proposed."/"signed."/"honored."/"parted."/"dissolved." prefix
-    ///     and embed the signer's public key in the signed message
+    /// The layout of the messages that all signatures on this Propose cover, see `SignedMessageLayout`
+    /// v1: P-256 keys, `SignedMessage`
+    /// v2: keys of any one later suite, `SignedMessageV2`
     let signatureVersion: Int
 
     /// Whether this version cannot verify the propose, so that it can only be shown and deleted
@@ -128,20 +128,16 @@ struct Propose: Codable, Identifiable {
     /// the shared app-group / CloudKit-synced store out of band) never shows as a trusted state.
     ///
     /// `verify` receives `(signature, signedMessage, signerPublicKey)` and returns validity; the
-    /// messages come from `SignedMessage`, as in the import/merge/server-status verifiers.
-    func verifiedLocalStatus(verify: (_ signature: String, _ message: Data, _ publicKey: String) -> Bool) -> ProposeStatus {
-        // No signature can be confirmed in a layout this build cannot check.
-        guard (try? requireV1Layout()) != nil else { return .proposed }
+    /// messages come from `ProposeMessages`, as in the import/merge/server-status verifiers.
+    func verifiedLocalStatus(verify: SignatureCheck) -> ProposeStatus {
+        // No signature can be confirmed in a layout this build cannot check, nor of a v2 propose that
+        // its creator did not sign.
+        guard let messages = try? ProposeMessages(self),
+              messages.isSigned(byCreatorOf: self, verify: verify) else { return .proposed }
 
         func valid(_ sig: String?, _ ts: String?, _ verb: SignedMessage.Verb, _ key: String) -> Bool {
-            guard let sig, let ts else { return false }
-            let message = SignedMessage.operation(
-                verb,
-                proposeID: id,
-                contentHash: payloadHash,
-                signerPublicKey: key,
-                timestamp: ts
-            )
+            guard let sig, let ts,
+                  let message = try? messages.operation(verb, signerPublicKey: key, timestamp: ts) else { return false }
             return verify(sig, message, key)
         }
 

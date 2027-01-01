@@ -14,7 +14,7 @@ struct SignedMessageV2Tests {
     private let vectors = SignedMessageV2Vectors.shared
 
     private func isValid(_ signature: String, for message: Data, publicKey: String) throws -> Bool {
-        let key = try MLDSA65.PublicKey(rawRepresentation: SignedMessageV2.rawPublicKey(fromJWK: publicKey))
+        let key = try MLDSA65.PublicKey(rawRepresentation: SignedMessageV2.key(publicKey).rawBytes)
         return key.isValidSignature(try #require(Data(base64Encoded: signature)), for: message)
     }
 
@@ -32,7 +32,7 @@ struct SignedMessageV2Tests {
             let seed = Data(repeating: try #require(UInt8(key.seed.prefix(2), radix: 16)), count: 32)
             try #require(seed.hexString == key.seed)
             let privateKey = try MLDSA65.PrivateKey(seedRepresentation: seed, publicKey: nil)
-            #expect(try SignedMessageV2.rawPublicKey(fromJWK: key.publicKey) == privateKey.publicKey.rawRepresentation)
+            #expect(try SignedMessageV2.key(key.publicKey).rawBytes == privateKey.publicKey.rawRepresentation)
         }
     }
 
@@ -60,11 +60,11 @@ struct SignedMessageV2Tests {
     @Test func testVectorCounterpartiesTellOrdersApart() throws {
         let sent = vectors.proposes[1].counterpartyPublicKeys
         let raw = try sent.sorted {
-            try SignedMessageV2.rawPublicKey(fromJWK: $0).lexicographicallyPrecedes(SignedMessageV2.rawPublicKey(fromJWK: $1))
+            try SignedMessageV2.key($0).rawBytes.lexicographicallyPrecedes(SignedMessageV2.key($1).rawBytes)
         }
         let signedBytes = try sent.sorted {
-            try SignedMessageV2.rawPublicKey(fromJWK: $0).map { Int8(bitPattern: $0) }
-                .lexicographicallyPrecedes(SignedMessageV2.rawPublicKey(fromJWK: $1).map { Int8(bitPattern: $0) })
+            try SignedMessageV2.key($0).rawBytes.map { Int8(bitPattern: $0) }
+                .lexicographicallyPrecedes(SignedMessageV2.key($1).rawBytes.map { Int8(bitPattern: $0) })
         }
         #expect(Set([sent, raw, sent.sorted(), signedBytes]).count == 4)
     }
@@ -145,6 +145,19 @@ struct SignedMessageV2Tests {
             return #"{"alg":"ML-DSA-65","kty":"AKP","pub":"\#(raw.base64URLEncodedString())"}"#
         }
         #expect(((try? propose.signedMessage()) != nil) == accepted)
+    }
+
+    /// A suite does not choose its layout: `p256-v1` stays with v1, even if every key is of that suite.
+    @Test func testRejectsP256Keys() {
+        var propose = vectors.proposes[0]
+        propose.creatorPublicKey = testKey("alice")
+        #expect(throws: SignedMessageV2.InvalidInput.publicKey) { try propose.signedMessage() }
+        propose.counterpartyPublicKeys = [testKey("bob")]
+        #expect(throws: SignedMessageV2.InvalidInput.publicKey) { try propose.signedMessage() }
+
+        var transition = vectors.transitions[0]
+        transition.signerPublicKey = testKey("bob")
+        #expect(throws: SignedMessageV2.InvalidInput.publicKey) { try transition.signedMessage(for: vectors.proposes[0]) }
     }
 
     @Test func testRejectsProposalHashOfAnotherLength() {

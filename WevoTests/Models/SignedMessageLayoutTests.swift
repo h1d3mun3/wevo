@@ -36,8 +36,6 @@ struct SignedMessageLayoutTests {
         // Calls itself ML-DSA, but has P-256 coordinates.
         P256KeyVector.jwk.replacingOccurrences(of: #""EC""#, with: #""AKP""#),
     ]
-    /// A valid v2 record cannot be verified before #154, so for now it is refused in the same way.
-    nonisolated private static let notV1 = mislabelled + [Case(version: 2, keys: [mldsaKeys[0], mldsaKeys[1]])]
 
     private func layout(_ version: Int, _ keys: [String]) -> SignedMessageLayout? {
         try? SignedMessageLayout(signatureVersion: version, participantPublicKeys: keys)
@@ -88,13 +86,30 @@ struct SignedMessageLayoutTests {
         #expect(layout(testCase.version, testCase.keys) == nil)
     }
 
+    @Test func testSaysWhyKeysDoNotFit() {
+        for version in [1, 2] {
+            for keys in [[Self.p256Key, Self.mldsaKeys[1]], [Self.mldsaKeys[0], Self.p256Key]] {
+                #expect(throws: SignedMessageLayout.Unsupported.mixedSuites) {
+                    try SignedMessageLayout(signatureVersion: version, participantPublicKeys: keys)
+                }
+            }
+        }
+        #expect(throws: SignedMessageLayout.Unsupported.creatorIsCounterparty) {
+            try SignedMessageLayout(signatureVersion: 2, participantPublicKeys: [Self.mldsaKeys[0], Self.mldsaKeys[0]])
+        }
+        // v1 has always allowed it.
+        #expect(layout(1, [Self.p256Key, Self.p256Key]) == .v1)
+    }
+
     @Test(arguments: SignedMessageV2Vectors.shared.rejectedProposes.filter { $0.replace.signatureVersion != nil })
     func testRejectsVectorsWithWrongVersion(vector: SignedMessageV2Vectors.RejectedPropose) {
         let propose = vector.applied(to: Self.vectors.proposes[0])
         #expect(layout(propose.signatureVersion, [propose.creatorPublicKey] + propose.counterpartyPublicKeys) == nil)
     }
 
-    @Test(arguments: [SignedMessageLayout.Unsupported.unknownVersion, .versionDoesNotFitKeys, .notAvailable])
+    @Test(arguments: [
+        SignedMessageLayout.Unsupported.unknownVersion, .versionDoesNotFitKeys, .mixedSuites, .creatorIsCounterparty, .notAvailable,
+    ])
     func testEveryFailureHasAMessage(error: SignedMessageLayout.Unsupported) {
         #expect(error.errorDescription?.isEmpty == false)
     }
@@ -125,7 +140,7 @@ struct SignedMessageLayoutTests {
         )
     }
 
-    @Test(arguments: notV1)
+    @Test(arguments: mislabelled)
     func testImportRejectsWithoutVerifying(testCase: Case) {
         let keychain = MockKeychainRepository()
         let proposes = MockProposeRepository()
@@ -138,7 +153,7 @@ struct SignedMessageLayoutTests {
         #expect(proposes.createdPropose == nil)
     }
 
-    @Test(arguments: notV1)
+    @Test(arguments: mislabelled)
     func testMergeAndStatusCheckTrustNoServerSignature(testCase: Case) async throws {
         let keychain = MockKeychainRepository()
         let proposes = MockProposeRepository()
@@ -150,7 +165,7 @@ struct SignedMessageLayoutTests {
 
         #expect(throws: SignedMessageLayout.Unsupported.self) {
             try MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: proposes, keychainRepository: keychain)
-                .execute(proposeID: local.id, serverPropose: server)
+                .execute(propose: local, serverPropose: server)
         }
         let result = try await CheckProposeServerStatusUseCaseImpl(keychainRepository: keychain, apiClient: client)
             .execute(propose: local, serverURLs: ["https://example.com"], myPublicKey: local.creatorPublicKey)
@@ -174,7 +189,7 @@ struct SignedMessageLayoutTests {
 
             #expect(throws: MergeServerSignaturesIntoLocalProposeUseCaseError.conflictingProposeIdentity) {
                 try MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: proposes, keychainRepository: keychain)
-                    .execute(proposeID: local.id, serverPropose: server)
+                    .execute(propose: local, serverPropose: server)
             }
             let result = try await CheckProposeServerStatusUseCaseImpl(keychainRepository: keychain, apiClient: client)
                 .execute(propose: local, serverURLs: ["https://example.com"], myPublicKey: local.creatorPublicKey)
@@ -196,7 +211,7 @@ struct SignedMessageLayoutTests {
 
         #expect(throws: MergeServerSignaturesIntoLocalProposeUseCaseError.conflictingProposeIdentity) {
             try MergeServerSignaturesIntoLocalProposeUseCaseImpl(proposeRepository: proposes, keychainRepository: keychain)
-                .execute(proposeID: local.id, serverPropose: server)
+                .execute(propose: local, serverPropose: server)
         }
         let result = try await CheckProposeServerStatusUseCaseImpl(keychainRepository: keychain, apiClient: client)
             .execute(propose: local, serverURLs: ["https://example.com"], myPublicKey: local.creatorPublicKey)
@@ -206,12 +221,12 @@ struct SignedMessageLayoutTests {
         #expect(keychain.verifySignatureCalledWithMessages.isEmpty)
     }
 
-    @Test(arguments: notV1)
+    @Test(arguments: mislabelled)
     func testVerifiedStatusConfirmsNothing(testCase: Case) {
         #expect(propose(testCase, counterpartySigned: true).verifiedLocalStatus { _, _, _ in true } == .proposed)
     }
 
-    @Test(arguments: notV1)
+    @Test(arguments: mislabelled)
     func testNothingIsSigned(testCase: Case) async {
         let keychain = MockKeychainRepository()
         keychain.getIdentityResult = Identity(id: UUID(), nickname: "Me", publicKey: testCase.keys[1])
@@ -252,7 +267,8 @@ struct SignedMessageLayoutTests {
             keychainRepository: keychain, spaceRepository: spaces, proposeRepository: proposes
         )
 
-        await #expect(throws: SignedMessageLayout.Unsupported.versionDoesNotFitKeys) {
+        let isMixed = keys.contains(Self.mldsaKeys[0])
+        await #expect(throws: isMixed ? SignedMessageLayout.Unsupported.mixedSuites : .versionDoesNotFitKeys) {
             try await useCase.execute(identityID: UUID(), spaceID: UUID(), message: "hi", counterpartyPublicKey: keys[1])
         }
         #expect(proposes.createdPropose == nil)

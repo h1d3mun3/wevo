@@ -16,9 +16,9 @@ enum MergeServerSignaturesIntoLocalProposeUseCaseError: Error {
 protocol MergeServerSignaturesIntoLocalProposeUseCase {
     /// Reflect server signatures and timestamps in the local Propose
     /// - Parameters:
-    ///   - proposeID: ID of the target Propose
+    ///   - propose: The target Propose. Its latest stored copy is used
     ///   - serverPropose: Server's HashedPropose containing all signatures and timestamps
-    func execute(proposeID: UUID, serverPropose: HashedPropose) throws
+    func execute(propose: Propose, serverPropose: HashedPropose) throws
 }
 
 struct MergeServerSignaturesIntoLocalProposeUseCaseImpl {
@@ -32,9 +32,9 @@ struct MergeServerSignaturesIntoLocalProposeUseCaseImpl {
 }
 
 extension MergeServerSignaturesIntoLocalProposeUseCaseImpl: MergeServerSignaturesIntoLocalProposeUseCase {
-    func execute(proposeID: UUID, serverPropose: HashedPropose) throws {
-        let localPropose = try proposeRepository.fetch(by: proposeID)
-        try localPropose.requireV1Layout()
+    func execute(propose: Propose, serverPropose: HashedPropose) throws {
+        let localPropose = try proposeRepository.fetchLatest(of: propose)
+        let messages = try ProposeMessages(addingTo: localPropose, verify: keychainRepository.isValidSignature)
         guard localPropose.isSamePropose(as: serverPropose) else {
             throw MergeServerSignaturesIntoLocalProposeUseCaseError.conflictingProposeIdentity
         }
@@ -54,14 +54,8 @@ extension MergeServerSignaturesIntoLocalProposeUseCaseImpl: MergeServerSignature
                    serverSig: String?, serverTs: String?,
                    verb: SignedMessage.Verb, signerKey: String) -> (String?, String?) {
             guard localSig == nil, let serverSig, let serverTs else { return (localSig, localTs) }
-            let message = SignedMessage.operation(
-                verb,
-                proposeID: localPropose.id,
-                contentHash: localPropose.payloadHash,
-                signerPublicKey: signerKey,
-                timestamp: serverTs
-            )
-            if (try? keychainRepository.verifySignature(serverSig, for: message, withPublicKeyString: signerKey)) == true {
+            if let message = try? messages.operation(verb, signerPublicKey: signerKey, timestamp: serverTs),
+               keychainRepository.isValidSignature(serverSig, for: message, publicKey: signerKey) {
                 return (serverSig, serverTs)
             }
             Logger.propose.warning("Rejected unverified server '\(verb.rawValue, privacy: .public)' signature for \(localPropose.id, privacy: .private)")

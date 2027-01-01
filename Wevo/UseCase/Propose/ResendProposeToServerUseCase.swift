@@ -38,21 +38,8 @@ extension ResendProposeToServerUseCaseImpl: ResendProposeToServerUseCase {
             throw ResendProposeToServerUseCaseError.noSignatureFound
         }
 
-        // ISO8601 string of creation timestamp
-        let iso8601String = ProposeAPIClient.iso8601String(from: propose.createdAt)
-
-        // Resend to POST /proposes using CreateProposeInput
-        let input = ProposeAPIClient.CreateProposeInput(
-            proposeId: propose.id.uuidString,
-            contentHash: propose.payloadHash,
-            creatorPublicKey: propose.creatorPublicKey,
-            creatorSignature: propose.creatorSignature,
-            counterpartyPublicKeys: [propose.counterpartyPublicKey],
-            createdAt: iso8601String
-        )
-
         let client = try apiClient ?? servers.client(urls: serverURLs, for: propose)
-        try await client.createPropose(input: input)
+        try await client.createPropose(input: .init(propose))
 
         Logger.propose.info("Resent Propose to server: \(propose.id, privacy: .private)")
     }

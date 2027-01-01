@@ -65,17 +65,12 @@ extension CheckProposeServerStatusUseCaseImpl: CheckProposeServerStatusUseCase {
         // Verify a server-provided signature against the LOCAL participant key before trusting any
         // "server has an update" signal — so a hostile server/MITM cannot drive the UI with forged
         // signatures or a fabricated terminal state.
-        let canMerge = propose.isSamePropose(as: hashedPropose) && (try? propose.requireV1Layout()) != nil
+        let messages = propose.isSamePropose(as: hashedPropose)
+            ? try? ProposeMessages(addingTo: propose, verify: keychainRepository.isValidSignature) : nil
         func verify(_ sig: String?, _ ts: String?, _ signerKey: String, _ verb: SignedMessage.Verb) -> Bool {
-            guard canMerge, let sig, let ts else { return false }
-            let message = SignedMessage.operation(
-                verb,
-                proposeID: propose.id,
-                contentHash: propose.payloadHash,
-                signerPublicKey: signerKey,
-                timestamp: ts
-            )
-            return (try? keychainRepository.verifySignature(sig, for: message, withPublicKeyString: signerKey)) == true
+            guard let sig, let ts,
+                  let message = try? messages?.operation(verb, signerPublicKey: signerKey, timestamp: ts) else { return false }
+            return keychainRepository.isValidSignature(sig, for: message, publicKey: signerKey)
         }
 
         // Check if the Counterparty has signed on the server but it has not yet been reflected locally (PoC has only 1 counterparty)
@@ -101,7 +96,7 @@ extension CheckProposeServerStatusUseCaseImpl: CheckProposeServerStatusUseCase {
         }
 
         // Never offer an update that MergeServerSignatures would refuse: the prompt would keep coming back.
-        let pendingServerUpdate = canMerge && (hasPendingCounterpartySignature || hasPendingTerminalStatus) ? hashedPropose : nil
+        let pendingServerUpdate = messages != nil && (hasPendingCounterpartySignature || hasPendingTerminalStatus) ? hashedPropose : nil
 
         // Check if the current user has already sent their honor/part signature
         // Also detect if the local Propose has signatures not yet on the server

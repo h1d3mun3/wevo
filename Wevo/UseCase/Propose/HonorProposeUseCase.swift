@@ -49,16 +49,10 @@ extension HonorProposeUseCaseImpl: HonorProposeUseCase {
             throw HonorProposeUseCaseError.notParticipant
         }
 
-        try propose.requireV1Layout()
+        let messages = try ProposeMessages(signing: propose, verify: keychainRepository.isValidSignature)
         let timestamp = ProposeAPIClient.iso8601String(from: Date())
 
-        let message = SignedMessage.operation(
-            .honored,
-            proposeID: propose.id,
-            contentHash: propose.payloadHash,
-            signerPublicKey: identity.publicKey,
-            timestamp: timestamp
-        )
+        let message = try messages.operation(.honored, signerPublicKey: identity.publicKey, timestamp: timestamp)
         let signature = try keychainRepository.signMessage(message, withIdentityId: identity.id)
 
         // Save locally first
