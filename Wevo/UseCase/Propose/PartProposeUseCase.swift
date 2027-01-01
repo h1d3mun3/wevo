@@ -9,7 +9,7 @@ import Foundation
 import os
 
 protocol PartProposeUseCase {
-    func execute(propose: Propose, identityID: UUID, serverURLs: [String]) async throws
+    func execute(propose: Propose, identity: Identity, serverURLs: [String]) async throws
 }
 
 enum PartProposeUseCaseError: Error {
@@ -32,7 +32,7 @@ struct PartProposeUseCaseImpl {
 }
 
 extension PartProposeUseCaseImpl: PartProposeUseCase {
-    func execute(propose input: Propose, identityID: UUID, serverURLs: [String]) async throws {
+    func execute(propose input: Propose, identity: Identity, serverURLs: [String]) async throws {
         // Re-fetch the latest persisted copy so a stale in-memory snapshot can never silently
         // overwrite newer signatures recorded after this row was seeded (e.g. a Part must not
         // wipe an honor signature the DB already holds).
@@ -41,8 +41,6 @@ extension PartProposeUseCaseImpl: PartProposeUseCase {
         guard propose.localStatus == .signed else {
             throw PartProposeUseCaseError.statusIsNotSigned
         }
-
-        let identity = try keychainRepository.getIdentity(id: identityID)
 
         // Only creator or counterparty can part
         let isCreator = identity.publicKey == propose.creatorPublicKey
@@ -54,7 +52,7 @@ extension PartProposeUseCaseImpl: PartProposeUseCase {
         let timestamp = ProposeAPIClient.iso8601String(from: Date())
 
         let message = try messages.operation(.parted, signerPublicKey: identity.publicKey, timestamp: timestamp)
-        let signature = try keychainRepository.signMessage(message, withIdentityId: identity.id)
+        let signature = try keychainRepository.signMessage(message, as: identity)
 
         // Save locally first
         var updatedPropose = propose

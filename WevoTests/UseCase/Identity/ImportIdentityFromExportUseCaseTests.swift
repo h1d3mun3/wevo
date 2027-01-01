@@ -186,7 +186,7 @@ struct ImportIdentityFromExportUseCaseTests {
             .execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: true)
 
         #expect(try repo.getIdentity(id: export.id).nickname == "New Key")
-        #expect(try repo.getPrivateKey(id: export.id).bytes == priv)
+        #expect(try repo.getPrivateKey(id: export.id, isTagged: false).bytes == priv)
     }
     #endif
 

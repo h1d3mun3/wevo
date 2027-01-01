@@ -66,7 +66,7 @@ extension KeychainRepositoryTests {
     }
 
     private func privateKey(_ repo: KeychainRepositoryImpl, id: UUID) throws -> Data {
-        let key = try repo.getPrivateKey(id: id)
+        let key = try repo.getPrivateKey(id: id, isTagged: false)
         #expect(key.suiteID == .p256V1)
         return key.bytes
     }
@@ -104,16 +104,15 @@ extension KeychainRepositoryTests {
         let metadataItem = try storedItem(service: Self.metadataService, id: id) as NSDictionary
 
         #expect(try privateKey(repo, id: id) == P256KeyVector.privateKey)
-        let signature = try repo.signMessage(Data("message".utf8), withIdentityId: id)
+        let signature = try repo.signMessage(Data("message".utf8), as: repo.getIdentity(id: id))
         #expect(try repo.verifySignature(signature, for: Data("message".utf8), withPublicKeyString: publicKey))
-        #expect(try repo.verifySignature(signature, for: Data("message".utf8), withIdentityId: id))
         #expect(try repo.getIdentity(id: id).publicKey == publicKey)
         #expect(try repo.getAllIdentities().contains { $0.id == id && $0.publicKey == publicKey })
 
         #expect(try storedItem(service: Self.privateKeyService, id: id) as NSDictionary == privateKeyItem)
         #expect(try storedItem(service: Self.metadataService, id: id) as NSDictionary == metadataItem)
 
-        try repo.updateNickname(id: id, newNickname: "Bob")
+        try repo.updateNickname(id: id, isTagged: false, newNickname: "Bob")
         #expect(try repo.getIdentity(id: id).publicKey == publicKey)
         #expect(try storedItem(service: Self.privateKeyService, id: id) as NSDictionary == privateKeyItem)
     }
@@ -163,7 +162,7 @@ extension KeychainRepositoryTests {
         )
 
         #expect(try privateKey(repo, id: id) == P256KeyVector.x963PrivateKey)
-        #expect(throws: (any Error).self) { try repo.signMessage(Data("message".utf8), withIdentityId: id) }
+        #expect(throws: (any Error).self) { try repo.signMessage(Data("message".utf8), as: repo.getIdentity(id: id)) }
     }
 
     @Test(arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
@@ -175,14 +174,14 @@ extension KeychainRepositoryTests {
 
         try repo.createIdentity(id: id, nickname: "Alice", privateKey: key)
 
-        #expect(try repo.getPrivateKey(id: id) == key)
-        try repo.updateNickname(id: id, newNickname: "Bob")
+        #expect(try repo.getPrivateKey(id: id, isTagged: true) == key)
+        try repo.updateNickname(id: id, isTagged: true, newNickname: "Bob")
         let identity = try repo.getIdentity(id: id)
         #expect(identity.nickname == "Bob")
         #expect(try identity.publicKey == key.publicKey)
         #expect(!identity.isReadOnly)
-        let signature = try repo.signMessage(Data("message".utf8), withIdentityId: id)
-        #expect(try repo.verifySignature(signature, for: Data("message".utf8), withIdentityId: id))
+        let signature = try repo.signMessage(Data("message".utf8), as: repo.getIdentity(id: id))
+        #expect(try repo.verifySignature(signature, for: Data("message".utf8), withPublicKeyString: identity.publicKey))
         for service in [Self.metadataService, Self.privateKeyService] {
             #expect(throws: KeychainError.itemNotFound) { try KeychainItems(service: service).data(id: id) }
         }
@@ -194,7 +193,7 @@ extension KeychainRepositoryTests {
             let id = UUID()
             #expect(throws: (any Error).self) { try create(repo, id: id, privateKey: key) }
             #expect(throws: KeychainError.itemNotFound) { try repo.getIdentity(id: id) }
-            #expect(throws: KeychainError.itemNotFound) { try repo.getPrivateKey(id: id) }
+            #expect(throws: KeychainError.itemNotFound) { try repo.getPrivateKey(id: id, isTagged: false) }
         }
     }
 }

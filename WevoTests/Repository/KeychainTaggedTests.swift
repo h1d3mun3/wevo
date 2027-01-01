@@ -77,9 +77,9 @@ struct KeychainTaggedTests {
         #expect(identity.isReadOnly)
         #expect(identity.publicKey == "future key")
         #expect(try repo.getAllIdentities().map(\.isReadOnly) == [true])
-        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.updateNickname(id: id, newNickname: "Bob") }
-        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id) }
-        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.signMessage(Data("message".utf8), withIdentityId: id) }
+        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.updateNickname(id: id, isTagged: true, newNickname: "Bob") }
+        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id, isTagged: true) }
+        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.signMessage(Data("message".utf8), as: identity) }
         #expect(throws: KeychainError.itemNotFound) { try repo.migrateKey(id: id) }
 
         #expect(try KeychainItems(service: services.taggedMetadata).data(id: id) == metadata)
@@ -94,7 +94,7 @@ struct KeychainTaggedTests {
         )
 
         #expect(try repo.getIdentity(id: id).isReadOnly)
-        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id) }
+        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id, isTagged: true) }
     }
 
     @Test(arguments: SignatureSuiteID.allCases.filter { $0 != .p256V1 })
@@ -109,7 +109,7 @@ struct KeychainTaggedTests {
             try KeychainItems(service: services.taggedPrivateKey).replace(
                 Data(#"{"privateKey":"AQID","suite":"\#(other)"}"#.utf8), id: id
             )
-            #expect(throws: ReadOnlyRecordError.cannotVerify, "\(other)") { try repo.getPrivateKey(id: id) }
+            #expect(throws: ReadOnlyRecordError.cannotVerify, "\(other)") { try repo.getPrivateKey(id: id, isTagged: true) }
         }
     }
 
@@ -123,12 +123,13 @@ struct KeychainTaggedTests {
         try repo.createIdentity(id: otherID, nickname: "Bob", privateKey: .make(.mldsa65V1))
         let keys = KeychainItems(service: services.taggedPrivateKey)
         let message = Data("message".utf8)
-        #expect(throws: Never.self) { try repo.signMessage(message, withIdentityId: id) }
+        let identity = try repo.getIdentity(id: id)
+        #expect(throws: Never.self) { try repo.signMessage(message, as: identity) }
 
         for item in [try keys.data(id: otherID), Data(#"{"privateKey":"AQID","suite":"mldsa65-v1"}"#.utf8)] {
             try keys.replace(item, id: id)
-            #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id) }
-            #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.signMessage(message, withIdentityId: id) }
+            #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id, isTagged: true) }
+            #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.signMessage(message, as: identity) }
         }
         // It can still be shown, and deleted.
         #expect(try repo.getIdentity(id: id).nickname == "Alice")
@@ -167,8 +168,8 @@ struct KeychainTaggedTests {
             #expect(identity.nickname == "Unknown Identity")
             #expect(identity.isReadOnly)
         }
-        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id) }
-        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.updateNickname(id: id, newNickname: "Bob") }
+        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.getPrivateKey(id: id, isTagged: true) }
+        #expect(throws: ReadOnlyRecordError.cannotVerify) { try repo.updateNickname(id: id, isTagged: true, newNickname: "Bob") }
         #expect(try KeychainItems(service: services.taggedMetadata).data(id: id) == Data(metadata.utf8))
 
         try repo.deleteIdentityKey(id: id, isTagged: true)

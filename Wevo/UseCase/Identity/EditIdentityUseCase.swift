@@ -9,7 +9,7 @@ import Foundation
 import CryptoKit
 
 protocol EditIdentityUseCase {
-    func execute(id: UUID, newNickname: String) throws
+    func execute(_ identity: Identity, newNickname: String) throws
 }
 
 struct EditIdentityUseCaseImpl {
@@ -21,8 +21,8 @@ struct EditIdentityUseCaseImpl {
 }
 
 extension EditIdentityUseCaseImpl: EditIdentityUseCase {
-    func execute(id: UUID, newNickname: String) throws {
+    func execute(_ identity: Identity, newNickname: String) throws {
         let trimmedNickname = newNickname.trimmingCharacters(in: .whitespacesAndNewlines)
-        try keychainRepository.updateNickname(id: id, newNickname: trimmedNickname)
+        try keychainRepository.updateNickname(id: identity.id, isTagged: identity.isTagged, newNickname: trimmedNickname)
     }
 }

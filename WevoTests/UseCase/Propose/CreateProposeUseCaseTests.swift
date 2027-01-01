@@ -19,12 +19,10 @@ struct CreateProposeUseCaseTests {
         let mockSpace = MockSpaceRepository()
         let mockPropose = MockProposeRepository()
 
-        let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
+        let testIdentity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test Space", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
-        mockKeychain.getIdentityResult = testIdentity
         mockKeychain.signMessageResult = "signature123"
         mockSpace.fetchByIDResult = testSpace
 
@@ -35,10 +33,9 @@ struct CreateProposeUseCaseTests {
         )
 
         // Act
-        try await useCase.execute(identityID: identityID, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
+        try await useCase.execute(identity: testIdentity, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
 
         // Assert
-        #expect(mockKeychain.getIdentityCalledWithID == identityID)
         #expect(mockSpace.fetchByIDCalledWithID == spaceID)
         #expect(mockPropose.createCalled == true)
         #expect(mockPropose.createdSpaceID == spaceID)
@@ -51,12 +48,10 @@ struct CreateProposeUseCaseTests {
         let mockSpace = MockSpaceRepository()
         let mockPropose = MockProposeRepository()
 
-        let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
+        let testIdentity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
-        mockKeychain.getIdentityResult = testIdentity
         mockKeychain.signMessageResult = "signature123"
         mockSpace.fetchByIDResult = testSpace
 
@@ -67,7 +62,7 @@ struct CreateProposeUseCaseTests {
         )
 
         // Act
-        try await useCase.execute(identityID: identityID, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
+        try await useCase.execute(identity: testIdentity, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
 
         // Assert: creatorPublicKey and counterpartyPublicKey are correctly set
         #expect(mockPropose.createdPropose?.creatorPublicKey == testKey("pubkey123"))
@@ -81,12 +76,10 @@ struct CreateProposeUseCaseTests {
         let mockSpace = MockSpaceRepository()
         let mockPropose = MockProposeRepository()
 
-        let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
+        let testIdentity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
-        mockKeychain.getIdentityResult = testIdentity
         mockKeychain.signMessageResult = "signature123"
         mockSpace.fetchByIDResult = testSpace
 
@@ -97,7 +90,7 @@ struct CreateProposeUseCaseTests {
         )
 
         // Act
-        try await useCase.execute(identityID: identityID, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
+        try await useCase.execute(identity: testIdentity, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
 
         // Assert: immediately after creation, counterpartySignSignature is nil so status is proposed
         #expect(mockPropose.createdPropose?.localStatus == .proposed)
@@ -109,12 +102,10 @@ struct CreateProposeUseCaseTests {
         let mockSpace = MockSpaceRepository()
         let mockPropose = MockProposeRepository()
 
-        let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
+        let testIdentity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
-        mockKeychain.getIdentityResult = testIdentity
         mockKeychain.signMessageResult = "signature123"
         mockSpace.fetchByIDResult = testSpace
 
@@ -125,10 +116,10 @@ struct CreateProposeUseCaseTests {
         )
 
         // Act
-        try await useCase.execute(identityID: identityID, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
+        try await useCase.execute(identity: testIdentity, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
 
         // Assert: signMessage was called with v1 format
-        #expect(mockKeychain.signMessageCalledWithIdentityID == identityID)
+        #expect(mockKeychain.signMessageCalledWithIdentity?.rowID == testIdentity.rowID)
         let signedMessage = mockKeychain.signMessageCalledWithMessage ?? ""
         #expect(signedMessage.hasPrefix("proposed."))
         #expect(signedMessage.contains(testKey("pubkey123")))  // creatorPublicKey embedded in message
@@ -141,12 +132,10 @@ struct CreateProposeUseCaseTests {
         let mockSpace = MockSpaceRepository()
         let mockPropose = MockProposeRepository()
 
-        let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
+        let testIdentity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
-        mockKeychain.getIdentityResult = testIdentity
         mockKeychain.signMessageResult = "signature123"
         mockSpace.fetchByIDResult = testSpace
 
@@ -157,30 +146,10 @@ struct CreateProposeUseCaseTests {
         )
 
         // Act
-        try await useCase.execute(identityID: identityID, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
+        try await useCase.execute(identity: testIdentity, spaceID: spaceID, message: "Test message", counterpartyPublicKey: counterpartyPublicKey)
 
         // Assert: signatureVersion is 1
         #expect(mockPropose.createdPropose?.signatureVersion == 1)
-    }
-
-    @Test func testThrowsWhenGetIdentityFails() async throws {
-        // Arrange
-        let mockKeychain = MockKeychainRepository()
-        let mockSpace = MockSpaceRepository()
-        let mockPropose = MockProposeRepository()
-
-        mockKeychain.getIdentityError = KeychainError.itemNotFound
-
-        let useCase = CreateProposeUseCaseImpl(
-            keychainRepository: mockKeychain,
-            spaceRepository: mockSpace,
-            proposeRepository: mockPropose
-        )
-
-        // Act & Assert
-        await #expect(throws: KeychainError.itemNotFound) {
-            try await useCase.execute(identityID: UUID(), spaceID: UUID(), message: "test", counterpartyPublicKey: counterpartyPublicKey)
-        }
     }
 
     @Test func testThrowsWhenSpaceFetchFails() async throws {
@@ -189,9 +158,7 @@ struct CreateProposeUseCaseTests {
         let mockSpace = MockSpaceRepository()
         let mockPropose = MockProposeRepository()
 
-        let identityID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
-        mockKeychain.getIdentityResult = testIdentity
+        let testIdentity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("pubkey123"))
         mockSpace.fetchByIDError = NSError(domain: "Test", code: -1)
 
         let useCase = CreateProposeUseCaseImpl(
@@ -202,7 +169,7 @@ struct CreateProposeUseCaseTests {
 
         // Act & Assert
         await #expect(throws: NSError.self) {
-            try await useCase.execute(identityID: identityID, spaceID: UUID(), message: "test", counterpartyPublicKey: counterpartyPublicKey)
+            try await useCase.execute(identity: testIdentity, spaceID: UUID(), message: "test", counterpartyPublicKey: counterpartyPublicKey)
         }
     }
 
@@ -212,12 +179,10 @@ struct CreateProposeUseCaseTests {
         let mockSpace = MockSpaceRepository()
         let mockPropose = MockProposeRepository()
 
-        let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
+        let testIdentity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
-        mockKeychain.getIdentityResult = testIdentity
         mockKeychain.signMessageError = KeychainError.biometricAuthFailed
         mockSpace.fetchByIDResult = testSpace
 
@@ -229,7 +194,7 @@ struct CreateProposeUseCaseTests {
 
         // Act & Assert
         await #expect(throws: KeychainError.biometricAuthFailed) {
-            try await useCase.execute(identityID: identityID, spaceID: spaceID, message: "test", counterpartyPublicKey: counterpartyPublicKey)
+            try await useCase.execute(identity: testIdentity, spaceID: spaceID, message: "test", counterpartyPublicKey: counterpartyPublicKey)
         }
     }
 
@@ -239,12 +204,10 @@ struct CreateProposeUseCaseTests {
         let mockSpace = MockSpaceRepository()
         let mockPropose = MockProposeRepository()
 
-        let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
+        let testIdentity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "https://example.com", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
-        mockKeychain.getIdentityResult = testIdentity
         mockKeychain.signMessageResult = "signature123"
         mockSpace.fetchByIDResult = testSpace
         mockPropose.createError = NSError(domain: "Test", code: -1)
@@ -257,7 +220,7 @@ struct CreateProposeUseCaseTests {
 
         // Act & Assert
         await #expect(throws: NSError.self) {
-            try await useCase.execute(identityID: identityID, spaceID: spaceID, message: "test", counterpartyPublicKey: counterpartyPublicKey)
+            try await useCase.execute(identity: testIdentity, spaceID: spaceID, message: "test", counterpartyPublicKey: counterpartyPublicKey)
         }
     }
 
@@ -267,12 +230,10 @@ struct CreateProposeUseCaseTests {
         let mockSpace = MockSpaceRepository()
         let mockPropose = MockProposeRepository()
 
-        let identityID = UUID()
         let spaceID = UUID()
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: testKey("pubkey123"))
+        let testIdentity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("pubkey123"))
         let testSpace = Space(id: spaceID, name: "Test", url: "not a valid url", defaultIdentityID: nil, orderIndex: 0, createdAt: .now, updatedAt: .now)
 
-        mockKeychain.getIdentityResult = testIdentity
         mockKeychain.signMessageResult = "signature123"
         mockSpace.fetchByIDResult = testSpace
 
@@ -283,7 +244,7 @@ struct CreateProposeUseCaseTests {
         )
 
         // Act & Assert: does not throw even with an invalid URL (warning only)
-        try await useCase.execute(identityID: identityID, spaceID: spaceID, message: "test", counterpartyPublicKey: counterpartyPublicKey)
+        try await useCase.execute(identity: testIdentity, spaceID: spaceID, message: "test", counterpartyPublicKey: counterpartyPublicKey)
         #expect(mockPropose.createCalled == true)
     }
 }

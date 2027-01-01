@@ -34,16 +34,15 @@ struct DissolveProposeUseCaseTests {
         let mockAPI = MockProposeAPIClient()
 
         let proposeID = UUID()
-        let identityID = UUID()
         let propose = makePropose(id: proposeID, creatorPublicKey: testKey("creatorKey"))
 
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: testKey("creatorKey"))
+        let identity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageResult = "dissolveSig"
 
         let mockRepo = MockProposeRepository()
         let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
-        try await useCase.execute(propose: propose, identityID: identityID, serverURLs: ["https://example.com"])
+        try await useCase.execute(propose: propose, identity: identity, serverURLs: ["https://example.com"])
 
         #expect(mockAPI.dissolveProposeCalled == true)
         #expect(mockAPI.dissolveProposeProposeID == proposeID)
@@ -56,16 +55,15 @@ struct DissolveProposeUseCaseTests {
         let mockAPI = MockProposeAPIClient()
 
         let proposeID = UUID()
-        let identityID = UUID()
         let propose = makePropose(id: proposeID, counterpartyPublicKey: testKey("counterpartyKey"))
 
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Bob", publicKey: testKey("counterpartyKey"))
+        let identity = Identity(id: UUID(), nickname: "Bob", publicKey: testKey("counterpartyKey"))
         mockKeychain.signMessageResult = "dissolveSig"
 
         let mockRepo = MockProposeRepository()
         let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
-        try await useCase.execute(propose: propose, identityID: identityID, serverURLs: ["https://example.com"])
+        try await useCase.execute(propose: propose, identity: identity, serverURLs: ["https://example.com"])
 
         #expect(mockAPI.dissolveProposeCalled == true)
         #expect(mockAPI.dissolveProposeProposeID == proposeID)
@@ -77,13 +75,13 @@ struct DissolveProposeUseCaseTests {
 
         let propose = makePropose(creatorPublicKey: testKey("creatorKey"), counterpartyPublicKey: testKey("counterpartyKey"))
 
-        mockKeychain.getIdentityResult = Identity(id: UUID(), nickname: "Eve", publicKey: testKey("unrelatedKey"))
+        let identity = Identity(id: UUID(), nickname: "Eve", publicKey: testKey("unrelatedKey"))
 
         let mockRepo = MockProposeRepository()
         let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
         await #expect(throws: DissolveProposeUseCaseError.notParticipant) {
-            try await useCase.execute(propose: propose, identityID: UUID(), serverURLs: ["https://example.com"])
+            try await useCase.execute(propose: propose, identity: identity, serverURLs: ["https://example.com"])
         }
         #expect(mockAPI.dissolveProposeCalled == false)
     }
@@ -93,16 +91,15 @@ struct DissolveProposeUseCaseTests {
         let mockAPI = MockProposeAPIClient()
 
         let proposeID = UUID()
-        let identityID = UUID()
         let propose = makePropose(id: proposeID, creatorPublicKey: testKey("creatorKey"))
 
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: testKey("creatorKey"))
+        let identity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageResult = "sig"
 
         let mockRepo = MockProposeRepository()
         let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
-        try await useCase.execute(propose: propose, identityID: identityID, serverURLs: ["https://example.com"])
+        try await useCase.execute(propose: propose, identity: identity, serverURLs: ["https://example.com"])
 
         // Verify v1 message format: "dissolved." + proposeId + contentHash + signerPublicKey + timestamp
         let signedMessage = mockKeychain.signMessageCalledWithMessage ?? ""
@@ -116,29 +113,15 @@ struct DissolveProposeUseCaseTests {
         let mockAPI = MockProposeAPIClient()
 
         let propose = makePropose(creatorPublicKey: testKey("creatorKey"))
-        mockKeychain.getIdentityResult = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
+        let identity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
 
         let mockRepo = MockProposeRepository()
         let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
-        try await useCase.execute(propose: propose, identityID: UUID(), serverURLs: ["not a url"])
+        try await useCase.execute(propose: propose, identity: identity, serverURLs: ["not a url"])
 
         #expect(mockRepo.updateCalled == true)
         #expect(mockAPI.dissolveProposeCalled == false)
-    }
-
-    @Test func testThrowsWhenGetIdentityFails() async throws {
-        let mockKeychain = MockKeychainRepository()
-        let mockAPI = MockProposeAPIClient()
-
-        mockKeychain.getIdentityError = KeychainError.itemNotFound
-
-        let mockRepo = MockProposeRepository()
-        let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
-
-        await #expect(throws: KeychainError.itemNotFound) {
-            try await useCase.execute(propose: makePropose(), identityID: UUID(), serverURLs: ["https://example.com"])
-        }
     }
 
     @Test func testThrowsWhenAPIFails() async throws {
@@ -146,7 +129,7 @@ struct DissolveProposeUseCaseTests {
         let mockAPI = MockProposeAPIClient()
 
         let propose = makePropose(creatorPublicKey: testKey("creatorKey"))
-        mockKeychain.getIdentityResult = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
+        let identity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageResult = "sig"
         mockAPI.dissolveProposeerror = NSError(domain: "API", code: 409)
 
@@ -154,7 +137,7 @@ struct DissolveProposeUseCaseTests {
         let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
         await #expect(throws: NSError.self) {
-            try await useCase.execute(propose: propose, identityID: UUID(), serverURLs: ["https://example.com"])
+            try await useCase.execute(propose: propose, identity: identity, serverURLs: ["https://example.com"])
         }
     }
 
@@ -162,15 +145,14 @@ struct DissolveProposeUseCaseTests {
         let mockKeychain = MockKeychainRepository()
         let mockAPI = MockProposeAPIClient()
         let mockRepo = MockProposeRepository()
-        let identityID = UUID()
 
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: testKey("creatorKey"))
+        let identity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageResult = "creatorDissolveSig"
 
         let propose = makePropose(creatorPublicKey: testKey("creatorKey"), counterpartyPublicKey: testKey("counterpartyKey"))
         let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
-        try await useCase.execute(propose: propose, identityID: identityID, serverURLs: ["https://example.com"])
+        try await useCase.execute(propose: propose, identity: identity, serverURLs: ["https://example.com"])
 
         #expect(mockRepo.updatedPropose?.creatorDissolveSignature == "creatorDissolveSig")
         #expect(mockRepo.updatedPropose?.counterpartyDissolveSignature == nil)
@@ -180,15 +162,14 @@ struct DissolveProposeUseCaseTests {
         let mockKeychain = MockKeychainRepository()
         let mockAPI = MockProposeAPIClient()
         let mockRepo = MockProposeRepository()
-        let identityID = UUID()
 
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Bob", publicKey: testKey("counterpartyKey"))
+        let identity = Identity(id: UUID(), nickname: "Bob", publicKey: testKey("counterpartyKey"))
         mockKeychain.signMessageResult = "counterpartyDissolveSig"
 
         let propose = makePropose(creatorPublicKey: testKey("creatorKey"), counterpartyPublicKey: testKey("counterpartyKey"))
         let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
-        try await useCase.execute(propose: propose, identityID: identityID, serverURLs: ["https://example.com"])
+        try await useCase.execute(propose: propose, identity: identity, serverURLs: ["https://example.com"])
 
         #expect(mockRepo.updatedPropose?.counterpartyDissolveSignature == "counterpartyDissolveSig")
         #expect(mockRepo.updatedPropose?.creatorDissolveSignature == nil)
@@ -198,16 +179,15 @@ struct DissolveProposeUseCaseTests {
         let mockKeychain = MockKeychainRepository()
         let mockAPI = MockProposeAPIClient()
         let mockRepo = MockProposeRepository()
-        let identityID = UUID()
 
         let propose = makePropose(creatorPublicKey: testKey("creatorKey"))
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: testKey("creatorKey"))
+        let identity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageError = KeychainError.biometricAuthFailed
 
         let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
         await #expect(throws: KeychainError.biometricAuthFailed) {
-            try await useCase.execute(propose: propose, identityID: identityID, serverURLs: ["https://example.com"])
+            try await useCase.execute(propose: propose, identity: identity, serverURLs: ["https://example.com"])
         }
         #expect(mockAPI.dissolveProposeCalled == false)
     }
@@ -229,10 +209,11 @@ struct DissolveProposeUseCaseTests {
             updatedAt: .now
         )
 
+        let identity = Identity(id: UUID(), nickname: "Bob", publicKey: testKey("counterpartyKey"))
         let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
         await #expect(throws: DissolveProposeUseCaseError.statusIsNotProposed) {
-            try await useCase.execute(propose: propose, identityID: UUID(), serverURLs: ["https://example.com"])
+            try await useCase.execute(propose: propose, identity: identity, serverURLs: ["https://example.com"])
         }
         #expect(mockAPI.dissolveProposeCalled == false)
     }
@@ -241,17 +222,16 @@ struct DissolveProposeUseCaseTests {
         let mockKeychain = MockKeychainRepository()
         let mockAPI = MockProposeAPIClient()
         let mockRepo = MockProposeRepository()
-        let identityID = UUID()
 
         let propose = makePropose(creatorPublicKey: testKey("creatorKey"))
-        mockKeychain.getIdentityResult = Identity(id: identityID, nickname: "Alice", publicKey: testKey("creatorKey"))
+        let identity = Identity(id: UUID(), nickname: "Alice", publicKey: testKey("creatorKey"))
         mockKeychain.signMessageResult = "sig"
         mockRepo.updateError = NSError(domain: "Test", code: -1)
 
         let useCase = DissolveProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
         await #expect(throws: NSError.self) {
-            try await useCase.execute(propose: propose, identityID: identityID, serverURLs: ["https://example.com"])
+            try await useCase.execute(propose: propose, identity: identity, serverURLs: ["https://example.com"])
         }
         #expect(mockAPI.dissolveProposeCalled == false)
     }

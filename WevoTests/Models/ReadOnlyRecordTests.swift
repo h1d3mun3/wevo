@@ -48,7 +48,7 @@ struct ReadOnlyRecordTests {
 
         func expectRefused(_ propose: Propose, as publicKey: String, _ operation: (Propose, MockKeychainRepository) async throws -> Void) async {
             let keychain = MockKeychainRepository()
-            keychain.getIdentityResult = Identity(id: UUID(), nickname: "Me", publicKey: publicKey)
+            keychain.identity = Identity(id: UUID(), nickname: "Me", publicKey: publicKey)
             proposes.fetchByIDResult = propose
             await #expect(throws: ReadOnlyRecordError.cannotVerify) { try await operation(propose, keychain) }
             #expect(keychain.signMessageCalledWithMessage == nil)
@@ -56,19 +56,19 @@ struct ReadOnlyRecordTests {
 
         await expectRefused(propose(), as: counterpartyKey) {
             try await SignProposeUseCaseImpl(keychainRepository: $1, proposeRepository: proposes, apiClient: client)
-                .execute(propose: $0, identityID: UUID(), serverURLs: servers)
+                .execute(propose: $0, identity: $1.identity, serverURLs: servers)
         }
         await expectRefused(propose(), as: creatorKey) {
             try await DissolveProposeUseCaseImpl(keychainRepository: $1, proposeRepository: proposes, apiClient: client)
-                .execute(propose: $0, identityID: UUID(), serverURLs: servers)
+                .execute(propose: $0, identity: $1.identity, serverURLs: servers)
         }
         await expectRefused(propose(signed: true), as: creatorKey) {
             try await HonorProposeUseCaseImpl(keychainRepository: $1, proposeRepository: proposes, apiClient: client)
-                .execute(propose: $0, identityID: UUID(), serverURLs: servers)
+                .execute(propose: $0, identity: $1.identity, serverURLs: servers)
         }
         await expectRefused(propose(signed: true), as: creatorKey) {
             try await PartProposeUseCaseImpl(keychainRepository: $1, proposeRepository: proposes, apiClient: client)
-                .execute(propose: $0, identityID: UUID(), serverURLs: servers)
+                .execute(propose: $0, identity: $1.identity, serverURLs: servers)
         }
         await expectRefused(propose(), as: creatorKey) {
             let server = HashedPropose(

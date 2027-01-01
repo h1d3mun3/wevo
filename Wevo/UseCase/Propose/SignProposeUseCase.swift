@@ -16,7 +16,7 @@ enum SignProposeUseCaseError: Error {
 }
 
 protocol SignProposeUseCase {
-    func execute(propose: Propose, identityID: UUID, serverURLs: [String]) async throws
+    func execute(propose: Propose, identity: Identity, serverURLs: [String]) async throws
 }
 
 struct SignProposeUseCaseImpl {
@@ -33,7 +33,7 @@ struct SignProposeUseCaseImpl {
 }
 
 extension SignProposeUseCaseImpl: SignProposeUseCase {
-    func execute(propose input: Propose, identityID: UUID, serverURLs: [String]) async throws {
+    func execute(propose input: Propose, identity: Identity, serverURLs: [String]) async throws {
         // Re-fetch the latest persisted copy so a stale in-memory snapshot can never silently
         // overwrite newer signatures recorded after this row was seeded.
         let propose = (try? proposeRepository.fetchLatest(of: input)) ?? input
@@ -41,8 +41,6 @@ extension SignProposeUseCaseImpl: SignProposeUseCase {
         guard propose.localStatus == .proposed else {
             throw SignProposeUseCaseError.statusIsNotProposed
         }
-
-        let identity = try keychainRepository.getIdentity(id: identityID)
 
         // Only Counterparty can sign
         guard identity.publicKey == propose.counterpartyPublicKey else {
@@ -57,7 +55,7 @@ extension SignProposeUseCaseImpl: SignProposeUseCase {
         // Sign
         let signatureData = try keychainRepository.signMessage(
             signatureMessage,
-            withIdentityId: identity.id
+            as: identity
         )
 
         // Save locally first

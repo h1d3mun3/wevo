@@ -53,23 +53,30 @@ enum KeychainError: Error, Equatable {
     case restoreFailed
 }
 
+/// A signature that was just made does not belong to the identity it was made for.
+struct OwnSignatureInvalidError: LocalizedError {
+    var errorDescription: String? {
+        "The private key on this device does not belong to this identity, so nothing was signed."
+    }
+}
+
 protocol KeychainRepository {
     func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
     func getAllIdentities() throws -> [Identity]
-    func getIdentity(id: UUID) throws -> Identity
-    /// Every identity with this ID: sync can bring together a P-256 one and a tagged one.
-    func getIdentities(id: UUID) throws -> [Identity]
-    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial
-    /// Whether a P-256 private key is stored under this ID, with or without metadata.
-    func hasUntaggedPrivateKey(id: UUID) throws -> Bool
+    /// The identities with this ID, at most one in each store: sync can bring the two together.
+    func getIdentities(id: UUID) throws -> (p256: Identity?, tagged: Identity?)
+    func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial
+    /// Whether a private key is stored under this ID, with or without metadata.
+    func hasPrivateKey(id: UUID, isTagged: Bool) throws -> Bool
     /// Overwrites the P-256 identity under this ID. If this throws, the previous one is still there,
     /// unless the error is `restoreFailed`.
     func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
-    func updateNickname(id: UUID, newNickname: String) throws
+    func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws
     func deleteAllIdentityKeys() throws
     func migrateKey(id: UUID) throws
-    func signMessage(_ message: Data, withIdentityId identityId: UUID) throws -> String
+    /// Throws `OwnSignatureInvalidError` if the public key of `identity` cannot verify the signature.
+    func signMessage(_ message: Data, as identity: Identity) throws -> String
     func verifySignature(_ signature: String, for message: Data, withPublicKeyString publicKeyString: String) throws -> Bool
 }
 
@@ -135,7 +142,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
             )
             return
         }
-        try requireNoItem(in: taggedMetadataItems, id: id)
+        try requireNoTaggedItem(id: id)
         // A key without metadata is possible. Write nothing beside it.
         try requireNoItem(in: KeychainItems(service: p256PrivateKeyService), id: id)
 
@@ -171,6 +178,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
     /// that this version does not know.
     func createTaggedIdentity(id: UUID, nickname: String, publicKey: String, suite: String, privateKey: Data) throws {
         try requireNoItem(in: KeychainItems(service: p256MetadataService), id: id)
+        try requireNoItem(in: KeychainItems(service: p256PrivateKeyService), id: id)
         // Metadata can sync before its key. A key added and then rolled back here could sync and
         // remove that one on the other devices, so write nothing.
         try requireNoItem(in: taggedMetadataItems, id: id)
@@ -185,6 +193,12 @@ final class KeychainRepositoryImpl: KeychainRepository {
             try? deleteItems(in: [taggedPrivateKeyItems.service], id: id)
             throw error
         }
+    }
+
+    /// A key without metadata counts too: its metadata may still have to sync.
+    private func requireNoTaggedItem(id: UUID) throws {
+        try requireNoItem(in: taggedMetadataItems, id: id)
+        try requireNoItem(in: taggedPrivateKeyItems, id: id)
     }
 
     /// One ID must not name both a P-256 identity and another one.
@@ -264,8 +278,8 @@ final class KeychainRepositoryImpl: KeychainRepository {
 
     // MARK: - Replace
 
-    func hasUntaggedPrivateKey(id: UUID) throws -> Bool {
-        try storedData(service: p256PrivateKeyService, id: id) != nil
+    func hasPrivateKey(id: UUID, isTagged: Bool) throws -> Bool {
+        try storedData(service: isTagged ? taggedPrivateKeyItems.service : p256PrivateKeyService, id: id) != nil
     }
 
     /// Nothing is deleted. A delete would sync to the other devices, and a failed save after it would
@@ -274,7 +288,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
         let publicKey = try privateKey.publicKey
         let keyData = try encodedPrivateKey(try privateKey.untaggedP256Bytes)
         let metadataData = try encodedMetadata(id: id, nickname: nickname, publicKey: publicKey)
-        try requireNoItem(in: taggedMetadataItems, id: id)
+        try requireNoTaggedItem(id: id)
 
         let key = (service: p256PrivateKeyService, data: keyData,
                    previous: try storedData(service: p256PrivateKeyService, id: id))
@@ -402,23 +416,14 @@ final class KeychainRepositoryImpl: KeychainRepository {
         return try decoder.decode(IdentityMetadataKeychainItem.self, from: data)
     }
 
-    func getIdentity(id: UUID) throws -> Identity {
+    func getIdentities(id: UUID) throws -> (p256: Identity?, tagged: Identity?) {
+        var identities: (p256: Identity?, tagged: Identity?)
         do {
             let metadata = try getIdentityMetadata(id: id)
-            return Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey)
-        } catch KeychainError.itemNotFound {
-            return taggedIdentity(id: id, data: try taggedMetadataItems.data(id: id))
-        }
-    }
-
-    func getIdentities(id: UUID) throws -> [Identity] {
-        var identities: [Identity] = []
-        do {
-            let metadata = try getIdentityMetadata(id: id)
-            identities.append(Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey))
+            identities.p256 = Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey)
         } catch KeychainError.itemNotFound {}
         do {
-            identities.append(taggedIdentity(id: id, data: try taggedMetadataItems.data(id: id)))
+            identities.tagged = taggedIdentity(id: id, data: try taggedMetadataItems.data(id: id))
         } catch KeychainError.itemNotFound {}
         return identities
     }
@@ -442,22 +447,23 @@ final class KeychainRepositoryImpl: KeychainRepository {
         return try JSONDecoder().decode(TaggedMetadata.self, from: data)
     }
 
-    /// Retrieve the private key
-    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
-        do {
-            return try getUntaggedPrivateKey(id: id)
-        } catch KeychainError.itemNotFound {
-            let metadata = try usableTaggedMetadata(id: id)
-            let key = try JSONDecoder().decode(TaggedPrivateKey.self, from: taggedPrivateKeyItems.data(id: id))
-            // The two items sync on their own, so they can disagree.
-            guard key.suite == metadata.suite, let suiteID = SignatureSuiteID(tag: key.suite, publicKeys: []) else {
-                throw ReadOnlyRecordError.cannotVerify
-            }
-            let material = PrivateKeyMaterial(suiteID: suiteID, bytes: key.privateKey)
-            // Nobody could verify what it signs as this identity.
-            guard (try? material.publicKey) == metadata.publicKey else { throw ReadOnlyRecordError.cannotVerify }
-            return material
+    /// Retrieve the private key. Another one with the same ID in the other store is not used.
+    func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial {
+        isTagged ? try getTaggedPrivateKey(id: id) : try getUntaggedPrivateKey(id: id)
+    }
+
+    /// Retrieve the private key of an Identity in a suite other than P-256
+    private func getTaggedPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
+        let metadata = try usableTaggedMetadata(id: id)
+        let key = try JSONDecoder().decode(TaggedPrivateKey.self, from: taggedPrivateKeyItems.data(id: id))
+        // The two items sync on their own, so they can disagree.
+        guard key.suite == metadata.suite, let suiteID = SignatureSuiteID(tag: key.suite, publicKeys: []) else {
+            throw ReadOnlyRecordError.cannotVerify
         }
+        let material = PrivateKeyMaterial(suiteID: suiteID, bytes: key.privateKey)
+        // Nobody could verify what it signs as this identity.
+        guard (try? material.publicKey) == metadata.publicKey else { throw ReadOnlyRecordError.cannotVerify }
+        return material
     }
 
     /// Retrieve the private key of a P-256 Identity
@@ -493,67 +499,30 @@ final class KeychainRepositoryImpl: KeychainRepository {
         return PrivateKeyMaterial(suiteID: .p256V1, bytes: privateKeyData.privateKey)
     }
     
-    /// Retrieve the IdentityKey for a specific ID
-    private func getIdentityKey(id: UUID) throws -> IdentityKeyChainItem {
-        let metadata = try getIdentityMetadata(id: id)
-        let privateKey = try getPrivateKey(id: id)
-        
-        return IdentityKeyChainItem(
-            id: metadata.id,
-            nickname: metadata.nickname,
-            privateKey: privateKey,
-            publicKey: metadata.publicKey
-        )
-    }
-
     // MARK: - Update
     
     /// Update the nickname of an IdentityKey
-    func updateNickname(id: UUID, newNickname: String) throws {
-        let existingMetadata: IdentityMetadataKeychainItem
-        do {
-            existingMetadata = try getIdentityMetadata(id: id)
-        } catch KeychainError.itemNotFound {
-            return try updateTaggedNickname(id: id, newNickname: newNickname)
-        }
-
-        let encoder = JSONEncoder()
-        let updatedMetadata = IdentityMetadataKeychainItem(
-            id: id,
-            nickname: newNickname,
-            publicKey: existingMetadata.publicKey
-        )
-        let metadataData = try encoder.encode(updatedMetadata)
-
-        // Add synchronization flag to search criteria
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: p256MetadataService,
-            kSecAttrAccount as String: id.uuidString,
-            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny // Required
-        ]
-
-        let attributesToUpdate: [String: Any] = [
-            kSecValueData as String: metadataData
-        ]
-
-        let status = SecItemUpdate(query as CFDictionary, attributesToUpdate as CFDictionary)
-
-        guard status == errSecSuccess else {
-            if status == errSecItemNotFound {
-                throw KeychainError.itemNotFound
-            }
-            throw KeychainError.unhandledError(status: status)
+    func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws {
+        if isTagged {
+            let data = try taggedMetadataItems.data(id: id)
+            // This version cannot tell what a read-only one should look like.
+            guard !taggedIdentity(id: id, data: data).isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
+            try taggedMetadataItems.replace(try metadata(data, renamedTo: newNickname), id: id)
+        } else {
+            let data = try readRawKeychainData(service: p256MetadataService, account: id.uuidString)
+            // Throws for metadata that cannot be read, which is left as it is.
+            _ = try JSONDecoder().decode(IdentityMetadataKeychainItem.self, from: data)
+            try updateItem(try metadata(data, renamedTo: newNickname), service: p256MetadataService, id: id)
         }
     }
-    
-    private func updateTaggedNickname(id: UUID, newNickname: String) throws {
-        // Writing back a read-only one would drop anything that a later version stored with it.
-        let metadata = try usableTaggedMetadata(id: id)
-        let updated = TaggedMetadata(
-            id: metadata.id, nickname: newNickname, publicKey: metadata.publicKey, suite: metadata.suite
-        )
-        try taggedMetadataItems.replace(try JSONEncoder().encode(updated), id: id)
+
+    /// Changes nothing else, so that fields added by a later version stay.
+    private func metadata(_ data: Data, renamedTo nickname: String) throws -> Data {
+        guard var fields = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw KeychainError.invalidData
+        }
+        fields["nickname"] = nickname
+        return try JSONSerialization.data(withJSONObject: fields)
     }
 
     // MARK: - Delete
@@ -602,16 +571,21 @@ extension KeychainRepositoryImpl {
     /// Sign a message using the private key of the specified Identity
     /// - Parameters:
     ///   - message: The bytes to sign
-    ///   - identityId: ID of the Identity to use
+    ///   - identity: The Identity to sign as
     /// - Returns: Base64-encoded signature string
-    func signMessage(_ message: Data, withIdentityId identityId: UUID) throws -> String {
+    func signMessage(_ message: Data, as identity: Identity) throws -> String {
         // Retrieve the private key
-        let privateKey = try getPrivateKey(id: identityId)
+        let privateKey = try getPrivateKey(id: identity.id, isTagged: identity.isTagged)
 
         // Generate signature
-        let signature = try privateKey.signature(for: message)
+        let signature = try privateKey.signature(for: message).base64EncodedString()
 
-        return signature.base64EncodedString()
+        // The key can be another one: it syncs apart from the metadata, and `identity` may have been
+        // read before it was replaced.
+        guard isValidSignature(signature, for: message, publicKey: identity.publicKey) else {
+            throw OwnSignatureInvalidError()
+        }
+        return signature
     }
     
     /// Core signature verification logic (private)
@@ -620,12 +594,6 @@ extension KeychainRepositoryImpl {
             throw KeychainError.invalidData
         }
         return try publicKey.isValidSignature(signatureData, for: messageData)
-    }
-
-    /// Verify a signature (public key retrieved from Identity ID)
-    func verifySignature(_ signature: String, for message: Data, withIdentityId identityId: UUID) throws -> Bool {
-        let identity = try getIdentity(id: identityId)
-        return try verifySignature(signature, for: message, withPublicKeyString: identity.publicKey)
     }
 
     /// Verify a signature (using a JWK public key string)

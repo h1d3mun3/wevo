@@ -19,7 +19,7 @@ struct AddSpaceViewModelTests {
         let vm = makeViewModel()
         vm.name = ""
         vm.urlString = "https://example.com"
-        vm.selectedIdentityID = UUID()
+        vm.selectedRowID = RecordRowID(id: UUID(), isTagged: false)
         #expect(vm.canSave == false)
     }
 
@@ -27,7 +27,7 @@ struct AddSpaceViewModelTests {
         let vm = makeViewModel()
         vm.name = "My Space"
         vm.urlString = ""
-        vm.selectedIdentityID = UUID()
+        vm.selectedRowID = RecordRowID(id: UUID(), isTagged: false)
         #expect(vm.canSave == true)
     }
 
@@ -35,7 +35,7 @@ struct AddSpaceViewModelTests {
         let vm = makeViewModel()
         vm.name = "My Space"
         vm.urlString = "https://example.com"
-        vm.selectedIdentityID = nil
+        vm.selectedRowID = nil
         #expect(vm.canSave == false)
     }
 
@@ -43,7 +43,7 @@ struct AddSpaceViewModelTests {
         let vm = makeViewModel()
         vm.name = "My Space"
         vm.urlString = "https://example.com"
-        vm.selectedIdentityID = UUID()
+        vm.selectedRowID = RecordRowID(id: UUID(), isTagged: false)
         vm.isSaving = true
         #expect(vm.canSave == false)
     }
@@ -52,7 +52,7 @@ struct AddSpaceViewModelTests {
         let vm = makeViewModel()
         vm.name = "My Space"
         vm.urlString = "https://example.com"
-        vm.selectedIdentityID = UUID()
+        vm.selectedRowID = RecordRowID(id: UUID(), isTagged: false)
         #expect(vm.canSave == true)
     }
 
@@ -68,7 +68,7 @@ struct AddSpaceViewModelTests {
         await vm.loadIdentities()
 
         #expect(vm.identities.map(\.id) == [usable.id])
-        #expect(vm.selectedIdentityID == usable.id)
+        #expect(vm.selectedRowID == usable.rowID)
     }
 
     @Test func testLoadIdentitiesPopulatesAndSelectsDefault() async {
@@ -82,7 +82,45 @@ struct AddSpaceViewModelTests {
         await vm.loadIdentities()
 
         #expect(vm.identities.count == 1)
-        #expect(vm.selectedIdentityID == defaultID)
+        #expect(vm.selectedRowID == identity.rowID)
+    }
+
+    /// Both are offered as rows of their own, and the P-256 one comes first.
+    @Test func testIdentitiesWithTheSameIDAreToldApart() async {
+        let p256 = Identity(id: UUID(), nickname: "P-256", publicKey: "key")
+        let tagged = Identity(id: p256.id, nickname: "Tagged", publicKey: "tagged key", isTagged: true)
+        let deps = MockDependencyContainer()
+        (deps.keychainRepository as! MockKeychainRepository).getAllIdentitiesResult = [p256, tagged]
+
+        let vm = makeViewModel(deps: deps)
+        await vm.loadIdentities()
+
+        #expect(Set(vm.identities.map(\.rowID)).count == 2)
+        #expect(vm.selectedRowID == p256.rowID)
+    }
+
+    /// The tagged one is not the row that is selected at first.
+    @Test(arguments: [false, true])
+    func testAddSavesTheIDOfTheSelectedRow(sameID: Bool) async throws {
+        let p256 = Identity(id: UUID(), nickname: "P-256", publicKey: "key")
+        let tagged = Identity(id: sameID ? p256.id : UUID(), nickname: "Tagged", publicKey: "tagged key", isTagged: true)
+        let deps = MockDependencyContainer()
+        let spaces = MockSpaceRepository()
+        deps.spaceRepository = spaces
+        (deps.keychainRepository as! MockKeychainRepository).getAllIdentitiesResult = [p256, tagged]
+        let vm = makeViewModel(deps: deps)
+        await vm.loadIdentities()
+        // No server URL, so nothing is fetched.
+        vm.name = "My Space"
+
+        vm.selectedRowID = tagged.rowID
+        // Loading again, as when the view comes back, keeps the choice.
+        await vm.loadIdentities()
+        #expect(vm.selectedRowID == tagged.rowID)
+        await vm.add()
+
+        #expect(try #require(spaces.createdSpace).defaultIdentityID == tagged.id)
+        #expect(vm.shouldDismiss)
     }
 
     @Test func testLoadIdentitiesLeavesEmptyOnError() async {

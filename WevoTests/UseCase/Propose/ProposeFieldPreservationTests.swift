@@ -29,7 +29,7 @@ struct ProposeFieldPreservationTests {
         let start = Date()
 
         try await SignProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: repository)
-            .execute(propose: before, identityID: UUID(), serverURLs: [])
+            .execute(propose: before, identity: keychain.identity, serverURLs: [])
 
         let saved = try #require(repository.updatedPropose)
         var expected = before
@@ -51,7 +51,7 @@ struct ProposeFieldPreservationTests {
         let start = Date()
 
         try await DissolveProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: repository)
-            .execute(propose: before, identityID: UUID(), serverURLs: [])
+            .execute(propose: before, identity: keychain.identity, serverURLs: [])
 
         let saved = try #require(repository.updatedPropose)
         var expected = before
@@ -76,7 +76,7 @@ struct ProposeFieldPreservationTests {
         let start = Date()
 
         try await HonorProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: repository)
-            .execute(propose: before, identityID: UUID(), serverURLs: [])
+            .execute(propose: before, identity: keychain.identity, serverURLs: [])
 
         let saved = try #require(repository.updatedPropose)
         var expected = before
@@ -101,7 +101,7 @@ struct ProposeFieldPreservationTests {
         let start = Date()
 
         try await PartProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: repository)
-            .execute(propose: before, identityID: UUID(), serverURLs: [])
+            .execute(propose: before, identity: keychain.identity, serverURLs: [])
 
         let saved = try #require(repository.updatedPropose)
         var expected = before
@@ -320,7 +320,7 @@ struct ProposeFieldPreservationTests {
 
     private func mocks(signingAs publicKey: String) -> (MockKeychainRepository, MockProposeRepository) {
         let keychain = MockKeychainRepository()
-        keychain.getIdentityResult = Identity(id: UUID(), nickname: "Signer", publicKey: publicKey)
+        keychain.identity = Identity(id: UUID(), nickname: "Signer", publicKey: publicKey)
         keychain.signMessageResult = "newSignature"
         return (keychain, MockProposeRepository())
     }

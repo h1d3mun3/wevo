@@ -7,6 +7,14 @@
 
 import Foundation
 
+enum ExportIdentityUseCaseError: Error, LocalizedError {
+    case privateKeyMismatch
+
+    var errorDescription: String? {
+        "The private key on this device does not belong to this identity, so it was not exported."
+    }
+}
+
 protocol ExportIdentityUseCase {
     func execute(identity: Identity, passphrase: String) throws -> URL
 }
@@ -18,7 +26,14 @@ struct ExportIdentityUseCaseImpl: ExportIdentityUseCase {
     /// is AES-GCM sealed under a PBKDF2 key derived from `passphrase`; metadata stays cleartext.
     func execute(identity: Identity, passphrase: String) throws -> URL {
         guard !identity.isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
-        let privateKey = try keychainRepository.getPrivateKey(id: identity.id)
+        let privateKey = try keychainRepository.getPrivateKey(id: identity.id, isTagged: identity.isTagged)
+        // The two sync on their own, so they can disagree, and importing would refuse such a file. The
+        // raw keys are compared, because an identity can have an older spelling of its public key.
+        guard let storedKey = (try? privateKey.publicKey).flatMap({ PublicKeyMaterial($0) }),
+              let statedKey = PublicKeyMaterial(identity.publicKey),
+              storedKey.suiteID == statedKey.suiteID, storedKey.rawBytes == statedKey.rawBytes else {
+            throw ExportIdentityUseCaseError.privateKeyMismatch
+        }
         let (salt, sealed) = try IdentityExportCrypto.encrypt(privateKey.untaggedP256Bytes, passphrase: passphrase)
 
         let export = IdentityEncryptedExport(

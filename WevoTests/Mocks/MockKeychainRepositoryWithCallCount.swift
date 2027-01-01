@@ -23,8 +23,8 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.createIdentity(id: id, nickname: nickname, privateKey: privateKey)
     }
 
-    func hasUntaggedPrivateKey(id: UUID) throws -> Bool {
-        try base.hasUntaggedPrivateKey(id: id)
+    func hasPrivateKey(id: UUID, isTagged: Bool) throws -> Bool {
+        try base.hasPrivateKey(id: id, isTagged: isTagged)
     }
 
     func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
@@ -35,20 +35,16 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.getAllIdentities()
     }
 
-    func getIdentity(id: UUID) throws -> Identity {
-        try base.getIdentity(id: id)
-    }
-
-    func getIdentities(id: UUID) throws -> [Identity] {
+    func getIdentities(id: UUID) throws -> (p256: Identity?, tagged: Identity?) {
         try base.getIdentities(id: id)
     }
 
-    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
-        try base.getPrivateKey(id: id)
+    func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial {
+        try base.getPrivateKey(id: id, isTagged: isTagged)
     }
 
-    func updateNickname(id: UUID, newNickname: String) throws {
-        try base.updateNickname(id: id, newNickname: newNickname)
+    func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws {
+        try base.updateNickname(id: id, isTagged: isTagged, newNickname: newNickname)
     }
 
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws {
@@ -63,8 +59,8 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         try base.migrateKey(id: id)
     }
 
-    func signMessage(_ message: Data, withIdentityId identityId: UUID) throws -> String {
-        try base.signMessage(message, withIdentityId: identityId)
+    func signMessage(_ message: Data, as identity: Identity) throws -> String {
+        try base.signMessage(message, as: identity)
     }
 
     func verifySignature(_ signature: String, for message: Data, withPublicKeyString publicKeyString: String) throws -> Bool {

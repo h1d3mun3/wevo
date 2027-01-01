@@ -11,18 +11,22 @@ import Foundation
 
 struct EditIdentityUseCaseTests {
 
-    @Test func testCallsUpdateNicknameWithCorrectID() throws {
+    private let identity = Identity(id: UUID(), nickname: "Alice", publicKey: "key")
+
+    @Test(arguments: [false, true])
+    func testRenamesTheChosenIdentity(isTagged: Bool) throws {
         // Arrange
         let mockRepository = MockKeychainRepository()
         let useCase = EditIdentityUseCaseImpl(keychainRepository: mockRepository)
-        let testID = UUID()
+        let identity = Identity(id: UUID(), nickname: "Alice", publicKey: "key", isTagged: isTagged)
 
         // Act
-        try useCase.execute(id: testID, newNickname: "Bob")
+        try useCase.execute(identity, newNickname: "Bob")
 
         // Assert
         #expect(mockRepository.updateNicknameCalled == true)
-        #expect(mockRepository.updatedNicknameID == testID)
+        #expect(mockRepository.updatedNicknameID == identity.id)
+        #expect(mockRepository.updatedNicknameIsTagged == isTagged)
         #expect(mockRepository.updatedNicknameValue == "Bob")
     }
 
@@ -32,7 +36,7 @@ struct EditIdentityUseCaseTests {
         let useCase = EditIdentityUseCaseImpl(keychainRepository: mockRepository)
 
         // Act
-        try useCase.execute(id: UUID(), newNickname: "  Bob  ")
+        try useCase.execute(identity, newNickname: "  Bob  ")
 
         // Assert
         #expect(mockRepository.updatedNicknameValue == "Bob")
@@ -44,7 +48,7 @@ struct EditIdentityUseCaseTests {
         let useCase = EditIdentityUseCaseImpl(keychainRepository: mockRepository)
 
         // Act
-        try useCase.execute(id: UUID(), newNickname: "   \t\n   ")
+        try useCase.execute(identity, newNickname: "   \t\n   ")
 
         // Assert
         #expect(mockRepository.updatedNicknameValue == "")
@@ -58,7 +62,7 @@ struct EditIdentityUseCaseTests {
 
         // Act & Assert
         #expect(throws: KeychainError.itemNotFound) {
-            try useCase.execute(id: UUID(), newNickname: "NewName")
+            try useCase.execute(identity, newNickname: "NewName")
         }
     }
 }

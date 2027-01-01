@@ -19,6 +19,7 @@ class MockKeychainRepository: KeychainRepository {
 
     // MARK: - replaceIdentity
     var hasUntaggedPrivateKeyResult = false
+    var hasTaggedPrivateKeyResult = false
     var replaceIdentityError: Error?
     var replacedIdentityID: UUID?
     var replacedNickname: String?
@@ -28,11 +29,6 @@ class MockKeychainRepository: KeychainRepository {
     var getAllIdentitiesResult: [Identity] = []
     var getAllIdentitiesError: Error?
 
-    // MARK: - getIdentity
-    var getIdentityResult: Identity?
-    var getIdentityError: Error?
-    var getIdentityCalledWithID: UUID?
-
     // MARK: - getPrivateKey
     var getPrivateKeyResult: PrivateKeyMaterial?
     var getPrivateKeyError: Error?
@@ -41,6 +37,7 @@ class MockKeychainRepository: KeychainRepository {
     var updateNicknameCalled = false
     var updateNicknameError: Error?
     var updatedNicknameID: UUID?
+    var updatedNicknameIsTagged: Bool?
     var updatedNicknameValue: String?
 
     // MARK: - deleteIdentityKey
@@ -58,6 +55,9 @@ class MockKeychainRepository: KeychainRepository {
     var migrateKeyError: Error?
     var migrateKeyCalledWithID: UUID?
 
+    /// Who a test acts as, for helpers that return a mock. The mock itself does not use it.
+    var identity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("me"))
+
     /// If set, signatures are made with this key and verified for real, and the results below are not used.
     var realKey: PrivateKeyMaterial?
 
@@ -66,7 +66,7 @@ class MockKeychainRepository: KeychainRepository {
     var signMessageError: Error?
     /// The message as text, which every v1 message is.
     var signMessageCalledWithMessage: String?
-    var signMessageCalledWithIdentityID: UUID?
+    var signMessageCalledWithIdentity: Identity?
 
     // MARK: - verifySignature
     var verifySignatureResult: Bool = true
@@ -89,8 +89,8 @@ class MockKeychainRepository: KeychainRepository {
         }
     }
 
-    func hasUntaggedPrivateKey(id: UUID) throws -> Bool {
-        hasUntaggedPrivateKeyResult
+    func hasPrivateKey(id: UUID, isTagged: Bool) throws -> Bool {
+        isTagged ? hasTaggedPrivateKeyResult : hasUntaggedPrivateKeyResult
     }
 
     func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
@@ -110,23 +110,13 @@ class MockKeychainRepository: KeychainRepository {
         return getAllIdentitiesResult
     }
 
-    func getIdentity(id: UUID) throws -> Identity {
-        getIdentityCalledWithID = id
-        if let error = getIdentityError {
-            throw error
-        }
-        guard let result = getIdentityResult else {
-            throw KeychainError.itemNotFound
-        }
-        return result
-    }
-
     /// Answers from `getAllIdentitiesResult`.
-    func getIdentities(id: UUID) throws -> [Identity] {
-        getAllIdentitiesResult.filter { $0.id == id }
+    func getIdentities(id: UUID) throws -> (p256: Identity?, tagged: Identity?) {
+        let identities = getAllIdentitiesResult.filter { $0.id == id }
+        return (identities.first { !$0.isTagged }, identities.first(where: \.isTagged))
     }
 
-    func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial {
+    func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial {
         if let error = getPrivateKeyError {
             throw error
         }
@@ -136,9 +126,10 @@ class MockKeychainRepository: KeychainRepository {
         return result
     }
 
-    func updateNickname(id: UUID, newNickname: String) throws {
+    func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws {
         updateNicknameCalled = true
         updatedNicknameID = id
+        updatedNicknameIsTagged = isTagged
         updatedNicknameValue = newNickname
 
         if let error = updateNicknameError {
@@ -173,9 +164,9 @@ class MockKeychainRepository: KeychainRepository {
         }
     }
 
-    func signMessage(_ message: Data, withIdentityId identityId: UUID) throws -> String {
+    func signMessage(_ message: Data, as identity: Identity) throws -> String {
         signMessageCalledWithMessage = String(decoding: message, as: UTF8.self)
-        signMessageCalledWithIdentityID = identityId
+        signMessageCalledWithIdentity = identity
 
         if let error = signMessageError {
             throw error

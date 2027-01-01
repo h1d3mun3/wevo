@@ -170,7 +170,7 @@ struct ResilientProposeAPIClientTests {
         let keychain: MockKeychainRepository
         if version == 1 {
             keychain = MockKeychainRepository()
-            keychain.getIdentityResult = Identity(id: UUID(), nickname: "Me", publicKey: testKey("bob"))
+            keychain.identity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("bob"))
         } else {
             keychain = try .holding(vectors.keys[1])
         }
@@ -183,25 +183,25 @@ struct ResilientProposeAPIClientTests {
         await expectServerOfSuite(version: version, request: "PATCH") {
             var useCase = SignProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
             useCase.servers = $0
-            try await useCase.execute(propose: proposed, identityID: UUID(), serverURLs: urls)
+            try await useCase.execute(propose: proposed, identity: keychain.identity, serverURLs: urls)
         }
         #expect(proposes.updatedPropose?.localStatus == .signed)
         await expectServerOfSuite(version: version, request: "DELETE") {
             var useCase = DissolveProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
             useCase.servers = $0
-            try await useCase.execute(propose: proposed, identityID: UUID(), serverURLs: urls)
+            try await useCase.execute(propose: proposed, identity: keychain.identity, serverURLs: urls)
         }
         #expect(proposes.updatedPropose?.localStatus == .dissolved)
         await expectServerOfSuite(version: version, request: "PATCH") {
             var useCase = HonorProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
             useCase.servers = $0
-            try await useCase.execute(propose: signed, identityID: UUID(), serverURLs: urls)
+            try await useCase.execute(propose: signed, identity: keychain.identity, serverURLs: urls)
         }
         #expect(proposes.updatedPropose?.counterpartyHonorSignature != nil)
         await expectServerOfSuite(version: version, request: "PATCH") {
             var useCase = PartProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
             useCase.servers = $0
-            try await useCase.execute(propose: signed, identityID: UUID(), serverURLs: urls)
+            try await useCase.execute(propose: signed, identity: keychain.identity, serverURLs: urls)
         }
         #expect(proposes.updatedPropose?.localStatus == .parted)
     }
@@ -221,7 +221,7 @@ struct ResilientProposeAPIClientTests {
         )
         useCase.servers = ProposeServers(session: session, serverSuites: suites)
         try await useCase.execute(
-            identityID: UUID(), spaceID: UUID(), message: "message",
+            identity: keychain.identity, spaceID: UUID(), message: "message",
             counterpartyPublicKey: version == 1 ? testKey("bob") : SignedMessageV2Vectors.shared.keys[1].publicKey
         )
         #expect(proposes.createdPropose?.signatureVersion == version)

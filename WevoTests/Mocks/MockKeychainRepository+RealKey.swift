@@ -13,7 +13,7 @@ extension MockKeychainRepository {
     static func holding(_ key: PrivateKeyMaterial) throws -> MockKeychainRepository {
         let keychain = MockKeychainRepository()
         keychain.realKey = key
-        keychain.getIdentityResult = Identity(
+        keychain.identity = Identity(
             id: UUID(), nickname: "Me", publicKey: try key.publicKey, isTagged: key.suiteID != .p256V1
         )
         return keychain

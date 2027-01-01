@@ -12,14 +12,15 @@ final class AddSpaceViewModel {
     var name: String = ""
     var urlString: String = ""
     var identities: [Identity] = []
-    var selectedIdentityID: UUID?
+    /// The row that is selected. Only the ID is saved: a space does not say which store it means.
+    var selectedRowID: RecordRowID?
     var isSaving: Bool = false
     var saveError: String?
     var shouldDismiss = false
 
     var canSave: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        selectedIdentityID != nil &&
+        selectedRowID != nil &&
         !isSaving
     }
 
@@ -32,10 +33,10 @@ final class AddSpaceViewModel {
     func loadIdentities() async {
         let useCase = LoadIdentitiesWithDefaultSelectionUseCaseImpl(keychainRepository: deps.keychainRepository)
         do {
-            let (loadedIdentities, defaultSelectedID) = try useCase.execute()
+            let (loadedIdentities, defaultRowID) = try useCase.execute()
             identities = loadedIdentities
-            if selectedIdentityID == nil {
-                selectedIdentityID = defaultSelectedID
+            if selectedRowID == nil {
+                selectedRowID = defaultRowID
             }
         } catch {
             Logger.identity.error("Error loading identities: \(error, privacy: .public)")
@@ -48,7 +49,7 @@ final class AddSpaceViewModel {
         isSaving = true
         let useCase = AddSpaceUseCaseImpl(spaceRepository: deps.spaceRepository)
         do {
-            try await useCase.execute(name: name, primaryURL: urlString, defaultIdentityID: selectedIdentityID)
+            try await useCase.execute(name: name, primaryURL: urlString, defaultIdentityID: selectedRowID?.id)
             isSaving = false
             shouldDismiss = true
         } catch {

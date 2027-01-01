@@ -229,26 +229,26 @@ struct SignedMessageLayoutTests {
     @Test(arguments: mislabelled)
     func testNothingIsSigned(testCase: Case) async {
         let keychain = MockKeychainRepository()
-        keychain.getIdentityResult = Identity(id: UUID(), nickname: "Me", publicKey: testCase.keys[1])
+        let identity = Identity(id: UUID(), nickname: "Me", publicKey: testCase.keys[1])
         let proposes = MockProposeRepository()
         let unsigned = propose(testCase)
         let signed = propose(testCase, counterpartySigned: true)
 
         await #expect(throws: SignedMessageLayout.Unsupported.self) {
             try await SignProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
-                .execute(propose: unsigned, identityID: UUID(), serverURLs: [])
+                .execute(propose: unsigned, identity: identity, serverURLs: [])
         }
         await #expect(throws: SignedMessageLayout.Unsupported.self) {
             try await DissolveProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
-                .execute(propose: unsigned, identityID: UUID(), serverURLs: [])
+                .execute(propose: unsigned, identity: identity, serverURLs: [])
         }
         await #expect(throws: SignedMessageLayout.Unsupported.self) {
             try await HonorProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
-                .execute(propose: signed, identityID: UUID(), serverURLs: [])
+                .execute(propose: signed, identity: identity, serverURLs: [])
         }
         await #expect(throws: SignedMessageLayout.Unsupported.self) {
             try await PartProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
-                .execute(propose: signed, identityID: UUID(), serverURLs: [])
+                .execute(propose: signed, identity: identity, serverURLs: [])
         }
         #expect(keychain.signMessageCalledWithMessage == nil)
         #expect(proposes.updatedPropose == nil)
@@ -257,7 +257,7 @@ struct SignedMessageLayoutTests {
     @Test(arguments: keysNotForV1.flatMap { [[p256Key, $0], [$0, p256Key]] })
     func testCreateRejectsKeysNotForV1(keys: [String]) async {
         let keychain = MockKeychainRepository()
-        keychain.getIdentityResult = Identity(id: UUID(), nickname: "Me", publicKey: keys[0])
+        let identity = Identity(id: UUID(), nickname: "Me", publicKey: keys[0])
         let spaces = MockSpaceRepository()
         let proposes = MockProposeRepository()
         spaces.fetchByIDResult = Space(
@@ -269,7 +269,7 @@ struct SignedMessageLayoutTests {
 
         let isMixed = keys.contains(Self.mldsaKeys[0])
         await #expect(throws: isMixed ? SignedMessageLayout.Unsupported.mixedSuites : .versionDoesNotFitKeys) {
-            try await useCase.execute(identityID: UUID(), spaceID: UUID(), message: "hi", counterpartyPublicKey: keys[1])
+            try await useCase.execute(identity: identity, spaceID: UUID(), message: "hi", counterpartyPublicKey: keys[1])
         }
         #expect(proposes.createdPropose == nil)
         #expect(keychain.signMessageCalledWithMessage == nil)
