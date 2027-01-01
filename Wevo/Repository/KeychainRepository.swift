@@ -85,13 +85,23 @@ struct KeychainServices {
     }
 }
 
+/// The Keychain calls that write. Only tests replace them, to make a write fail.
+struct KeychainWrites {
+    var add: (CFDictionary) -> OSStatus = { SecItemAdd($0, nil) }
+    var update: (CFDictionary, CFDictionary) -> OSStatus = { SecItemUpdate($0, $1) }
+    var delete: (CFDictionary) -> OSStatus = { SecItemDelete($0) }
+}
+
 final class KeychainRepositoryImpl: KeychainRepository {
+    /// Used for the P-256 items only.
+    private let writes: KeychainWrites
     private let p256MetadataService: String
     private let p256PrivateKeyService: String
     private let taggedMetadataItems: KeychainItems
     private let taggedPrivateKeyItems: KeychainItems
 
-    init(services: KeychainServices = KeychainServices()) {
+    init(services: KeychainServices = KeychainServices(), writes: KeychainWrites = KeychainWrites()) {
+        self.writes = writes
         p256MetadataService = services.p256Metadata
         p256PrivateKeyService = services.p256PrivateKey
         taggedMetadataItems = KeychainItems(service: services.taggedMetadata)
@@ -179,7 +189,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
             kSecAttrSynchronizable as String: true
         ]
         
-        let status = SecItemAdd(query as CFDictionary, nil)
+        let status = writes.add(query as CFDictionary)
         
         guard status != errSecDuplicateItem else {
             throw KeychainError.duplicateItem
@@ -204,7 +214,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
             kSecAttrSynchronizable as String: true
         ]
 
-        let status = SecItemAdd(query as CFDictionary, nil)
+        let status = writes.add(query as CFDictionary)
         
         guard status != errSecDuplicateItem else {
             throw KeychainError.duplicateItem
@@ -481,7 +491,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
             ]
             if let id { query[kSecAttrAccount as String] = id.uuidString }
 
-            let status = SecItemDelete(query as CFDictionary)
+            let status = writes.delete(query as CFDictionary)
             if status != errSecSuccess, status != errSecItemNotFound, failure == nil { failure = status }
         }
         if let failure { throw KeychainError.unhandledError(status: failure) }
