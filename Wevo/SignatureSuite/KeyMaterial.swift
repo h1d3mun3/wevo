@@ -6,8 +6,9 @@
 import CryptoKit
 import Foundation
 
-/// A public key and the suite it belongs to.
-nonisolated struct PublicKeyMaterial {
+/// A public key and the suite it belongs to. Two are equal if they are the same key, however it was
+/// spelled.
+nonisolated struct PublicKeyMaterial: Equatable {
     let suiteID: SignatureSuiteID
     let rawBytes: Data
 

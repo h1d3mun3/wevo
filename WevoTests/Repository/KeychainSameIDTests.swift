@@ -232,7 +232,8 @@ struct KeychainSameIDTests {
         }
         // Also without the check in the use case, which ignores a failed read.
         #expect(throws: KeychainError.duplicateItem) {
-            try repo.replaceIdentity(id: id, nickname: "New Key", privateKey: .make(.p256V1))
+            let key = try PrivateKeyMaterial.make(.p256V1)
+            try repo.replaceIdentity(id: id, nickname: "New Key", publicKey: key.publicKey, privateKey: key)
         }
 
         #expect(p256Items.map { try? $0.data(id: id) } == before)

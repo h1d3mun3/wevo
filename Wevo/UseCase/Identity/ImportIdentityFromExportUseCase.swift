@@ -120,6 +120,7 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
             try keychainRepository.createIdentity(
                 id: exportData.id,
                 nickname: exportData.nickname,
+                publicKey: exportData.publicKey,
                 privateKey: privateKey
             )
             return
@@ -128,6 +129,7 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
             try keychainRepository.replaceIdentity(
                 id: exportData.id,
                 nickname: exportData.nickname,
+                publicKey: exportData.publicKey,
                 privateKey: privateKey
             )
         } catch KeychainError.restoreFailed {

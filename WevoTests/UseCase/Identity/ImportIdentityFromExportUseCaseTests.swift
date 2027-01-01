@@ -233,6 +233,23 @@ struct ImportIdentityFromExportUseCaseTests {
         #expect(!mockKeychainRepository.createIdentityCalled)
     }
 
+    #if targetEnvironment(simulator)
+    @Test("The Keychain never stores the public key of another identity")
+    func keychainRefusesAPublicKeyThatDoesNotBelongToThePrivateKey() throws {
+        let repo = KeychainRepositoryImpl(services: KeychainServices(prefix: "WevoTests.\(UUID().uuidString)"))
+        defer { try? repo.deleteAllIdentityKeys() }
+        for publicKey in [testKey("other"), SignedMessageV2Vectors.shared.keys[0].publicKey, "any text"] {
+            #expect(throws: KeychainError.invalidData) {
+                try repo.createIdentity(id: UUID(), nickname: "Alice", publicKey: publicKey, privateKey: .make(.p256V1))
+            }
+            #expect(throws: KeychainError.invalidData) {
+                try repo.replaceIdentity(id: UUID(), nickname: "Alice", publicKey: publicKey, privateKey: .make(.p256V1))
+            }
+        }
+        #expect(try repo.getAllIdentities().isEmpty)
+    }
+    #endif
+
     @Test("readFromFile rejects an out-of-range iteration count (crash / PBKDF2 DoS guard)")
     func readFromFileRejectsBadIterations() throws {
         let (valid, _) = try Self.makeEncryptedExport(passphrase: "pass1234abcd")

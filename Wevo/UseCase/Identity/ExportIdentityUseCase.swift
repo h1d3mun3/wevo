@@ -30,8 +30,7 @@ struct ExportIdentityUseCaseImpl: ExportIdentityUseCase {
         // The two sync on their own, so they can disagree, and importing would refuse such a file. The
         // raw keys are compared, because an identity can have an older spelling of its public key.
         guard let storedKey = (try? privateKey.publicKey).flatMap({ PublicKeyMaterial($0) }),
-              let statedKey = PublicKeyMaterial(identity.publicKey),
-              storedKey.suiteID == statedKey.suiteID, storedKey.rawBytes == statedKey.rawBytes else {
+              storedKey == PublicKeyMaterial(identity.publicKey) else {
             throw ExportIdentityUseCaseError.privateKeyMismatch
         }
         let (salt, sealed) = try IdentityExportCrypto.encrypt(privateKey.untaggedP256Bytes, passphrase: passphrase)
