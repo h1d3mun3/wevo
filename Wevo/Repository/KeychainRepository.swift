@@ -64,8 +64,8 @@ protocol KeychainRepository {
     func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
     func getAllIdentities() throws -> [Identity]
     func getIdentity(id: UUID) throws -> Identity
-    /// Every identity with this ID: sync can bring together a P-256 one and a tagged one.
-    func getIdentities(id: UUID) throws -> [Identity]
+    /// The identities with this ID, at most one in each store: sync can bring the two together.
+    func getIdentities(id: UUID) throws -> (p256: Identity?, tagged: Identity?)
     func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial
     /// Whether a private key is stored under this ID, with or without metadata.
     func hasPrivateKey(id: UUID, isTagged: Bool) throws -> Bool
@@ -426,14 +426,14 @@ final class KeychainRepositoryImpl: KeychainRepository {
         }
     }
 
-    func getIdentities(id: UUID) throws -> [Identity] {
-        var identities: [Identity] = []
+    func getIdentities(id: UUID) throws -> (p256: Identity?, tagged: Identity?) {
+        var identities: (p256: Identity?, tagged: Identity?)
         do {
             let metadata = try getIdentityMetadata(id: id)
-            identities.append(Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey))
+            identities.p256 = Identity(id: metadata.id, nickname: metadata.nickname, publicKey: metadata.publicKey)
         } catch KeychainError.itemNotFound {}
         do {
-            identities.append(taggedIdentity(id: id, data: try taggedMetadataItems.data(id: id)))
+            identities.tagged = taggedIdentity(id: id, data: try taggedMetadataItems.data(id: id))
         } catch KeychainError.itemNotFound {}
         return identities
     }

@@ -104,18 +104,19 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
         // this file.
         // Only this ID is read, so that another identity's broken metadata does not get in the way.
         // If it cannot be read, `createIdentity` still refuses an ID that is in use.
-        let existing = (try? keychainRepository.getIdentities(id: exportData.id)) ?? []
+        let existing = (try? keychainRepository.getIdentities(id: exportData.id)) ?? (p256: nil, tagged: nil)
         // A private key without metadata counts too, for both: sync or an earlier failure can leave one.
         let hasTaggedPrivateKey = (try? keychainRepository.hasPrivateKey(id: exportData.id, isTagged: true)) ?? false
-        guard !existing.contains(where: \.isTagged), !hasTaggedPrivateKey else {
+        guard existing.tagged == nil, !hasTaggedPrivateKey else {
             throw ImportIdentityFromExportUseCaseError.existingIdentityCannotBeReplaced
         }
         let hasPrivateKey = (try? keychainRepository.hasPrivateKey(id: exportData.id, isTagged: false)) ?? false
-        if !existing.isEmpty || hasPrivateKey, !overwriteConfirmed {
+        let isInUse = existing.p256 != nil || hasPrivateKey
+        if isInUse, !overwriteConfirmed {
             throw ImportIdentityFromExportUseCaseError.identityAlreadyExists
         }
 
-        guard !existing.isEmpty || hasPrivateKey else {
+        guard isInUse else {
             try keychainRepository.createIdentity(
                 id: exportData.id,
                 nickname: exportData.nickname,

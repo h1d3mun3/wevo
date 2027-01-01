@@ -45,7 +45,8 @@ struct KeychainSameIDTests {
     }
 
     private func identity(isTagged: Bool) throws -> Identity {
-        try #require(repo.getIdentities(id: id).first { $0.isTagged == isTagged })
+        let identities = try repo.getIdentities(id: id)
+        return try #require(isTagged ? identities.tagged : identities.p256)
     }
 
     private func delete(_ items: KeychainItems) throws {

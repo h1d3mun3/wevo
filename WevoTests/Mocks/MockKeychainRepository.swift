@@ -127,8 +127,9 @@ class MockKeychainRepository: KeychainRepository {
     }
 
     /// Answers from `getAllIdentitiesResult`.
-    func getIdentities(id: UUID) throws -> [Identity] {
-        getAllIdentitiesResult.filter { $0.id == id }
+    func getIdentities(id: UUID) throws -> (p256: Identity?, tagged: Identity?) {
+        let identities = getAllIdentitiesResult.filter { $0.id == id }
+        return (identities.first { !$0.isTagged }, identities.first(where: \.isTagged))
     }
 
     func getPrivateKey(id: UUID, isTagged: Bool) throws -> PrivateKeyMaterial {
