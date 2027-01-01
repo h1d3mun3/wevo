@@ -15,6 +15,8 @@ enum ImportIdentityFromExportUseCaseError: Error, LocalizedError {
     case legacyPlaintextUnsupported
     case decryptionFailed
     case publicKeyMismatch
+    case replacementFailed
+    case replacementIncomplete
 
     var errorDescription: String? {
         switch self {
@@ -32,6 +34,10 @@ enum ImportIdentityFromExportUseCaseError: Error, LocalizedError {
             return "Could not decrypt. The passphrase is incorrect or the file is corrupted."
         case .publicKeyMismatch:
             return "The file is inconsistent: the decrypted key does not match its stated public key."
+        case .replacementFailed:
+            return "Could not replace the identity. The one on this device was not changed. Please try again."
+        case .replacementIncomplete:
+            return "Could not replace the identity, and the one on this device could not be fully restored. Try importing it again now, before you close this screen."
         }
     }
 }
@@ -95,26 +101,38 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
         // require explicit confirmation before replacing it — importing must never silently
         // overwrite an existing private key, and a malformed/tampered file must never destroy one.
         // A tagged one is never replaced, usable or not: its ID cannot also hold the P-256 key of
-        // this file, so the import would fail after the delete.
+        // this file.
         // Only this ID is read, so that another identity's broken metadata does not get in the way.
         // If it cannot be read, `createIdentity` still refuses an ID that is in use.
         let existing = (try? keychainRepository.getIdentities(id: exportData.id)) ?? []
         guard !existing.contains(where: \.isTagged) else {
             throw ImportIdentityFromExportUseCaseError.existingIdentityCannotBeReplaced
         }
-        if !existing.isEmpty, !overwriteConfirmed {
+        // A private key without metadata counts too: sync or an earlier failure can leave one.
+        let hasPrivateKey = (try? keychainRepository.hasUntaggedPrivateKey(id: exportData.id)) ?? false
+        if !existing.isEmpty || hasPrivateKey, !overwriteConfirmed {
             throw ImportIdentityFromExportUseCaseError.identityAlreadyExists
         }
 
-        // Replace the existing key (confirmed above) then import.
-        for identity in existing {
-            try? keychainRepository.deleteIdentityKey(id: identity.id, isTagged: identity.isTagged)
+        guard !existing.isEmpty || hasPrivateKey else {
+            try keychainRepository.createIdentity(
+                id: exportData.id,
+                nickname: exportData.nickname,
+                privateKey: privateKey
+            )
+            return
         }
-        try keychainRepository.createIdentity(
-            id: exportData.id,
-            nickname: exportData.nickname,
-            privateKey: privateKey
-        )
+        do {
+            try keychainRepository.replaceIdentity(
+                id: exportData.id,
+                nickname: exportData.nickname,
+                privateKey: privateKey
+            )
+        } catch KeychainError.restoreFailed {
+            throw ImportIdentityFromExportUseCaseError.replacementIncomplete
+        } catch {
+            throw ImportIdentityFromExportUseCaseError.replacementFailed
+        }
     }
 
     func readFromFile(url: URL) throws -> IdentityEncryptedExport {
