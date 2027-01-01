@@ -71,23 +71,25 @@ actor ProposeAPIClient: ProposeAPIClientProtocol {
     struct CreateProposeInput: Codable {
         /// UUID string of the Propose
         let proposeId: String
-        /// SHA256 hash (Base64)
+        /// SHA256 hash (lowercase hex)
         let contentHash: String
         /// Creator's public key in JWK format
         let creatorPublicKey: String
-        /// Creator's signature (Base64 DER)
+        /// Creator's signature (Base64 of what the suite makes: DER for P-256)
         let creatorSignature: String
         /// List of counterparty public keys
         let counterpartyPublicKeys: [String]
         /// Creation timestamp (ISO8601)
         let createdAt: String
+        /// Left out for v1, which is what its absence means to a server
+        let signatureVersion: Int?
     }
 
     /// Input data when the Counterparty signs (PATCH /v1/proposes/:id/sign)
     struct SignInput: Codable {
         /// Signer's public key (JWK format)
         let signerPublicKey: String
-        /// Signature data (Base64 DER)
+        /// Signature data (Base64 of what the suite makes: DER for P-256)
         let signature: String
         /// Sign operation timestamp (ISO8601, client-generated and included in the signed message)
         let timestamp: String
@@ -97,7 +99,7 @@ actor ProposeAPIClient: ProposeAPIClientProtocol {
     struct TransitionInput: Codable {
         /// Operator's public key (JWK format)
         let publicKey: String
-        /// Signature data (Base64 DER)
+        /// Signature data (Base64 of what the suite makes: DER for P-256)
         let signature: String
         /// Timestamp (ISO8601)
         let timestamp: String
@@ -306,5 +308,19 @@ actor ProposeAPIClient: ProposeAPIClientProtocol {
                 return "Decoding error: \(error.localizedDescription)"
             }
         }
+    }
+}
+
+extension ProposeAPIClient.CreateProposeInput {
+    init(_ propose: Propose) {
+        self.init(
+            proposeId: propose.id.uuidString,
+            contentHash: propose.payloadHash,
+            creatorPublicKey: propose.creatorPublicKey,
+            creatorSignature: propose.creatorSignature,
+            counterpartyPublicKeys: [propose.counterpartyPublicKey],
+            createdAt: ProposeAPIClient.iso8601String(from: propose.createdAt),
+            signatureVersion: propose.signatureVersion == 1 ? nil : propose.signatureVersion
+        )
     }
 }

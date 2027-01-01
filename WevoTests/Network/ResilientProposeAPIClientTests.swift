@@ -206,6 +206,28 @@ struct ResilientProposeAPIClientTests {
         #expect(proposes.updatedPropose?.localStatus == .parted)
     }
 
+    /// Creating succeeds without a server, so only the requests tell.
+    @Test(arguments: [1, 2])
+    func testCreatingAsksForTheSuiteOfThePropose(version: Int) async throws {
+        StubProtocol.servers = ["old": .info(Self.p256Only, status: 500)]
+        let spaces = MockSpaceRepository(), proposes = MockProposeRepository()
+        spaces.fetchByIDResult = Space(
+            id: UUID(), name: "Space", urls: ["https://old"], defaultIdentityID: nil, orderIndex: 0,
+            createdAt: .now, updatedAt: .now
+        )
+        let keychain = try MockKeychainRepository.holding(.make(version == 1 ? .p256V1 : .mldsa65V1))
+        var useCase = CreateProposeUseCaseImpl(
+            keychainRepository: keychain, spaceRepository: spaces, proposeRepository: proposes
+        )
+        useCase.servers = ProposeServers(session: session, serverSuites: suites)
+        try await useCase.execute(
+            identityID: UUID(), spaceID: UUID(), message: "message",
+            counterpartyPublicKey: version == 1 ? testKey("bob") : SignedMessageV2Vectors.shared.keys[1].publicKey
+        )
+        #expect(proposes.createdPropose?.signatureVersion == version)
+        #expect(StubProtocol.requests == [version == 1 ? "POST old" : "GET old/info"])
+    }
+
     @Test func testSuiteOfAPropose() throws {
         #expect(try propose(version: 1).signatureSuiteID == .p256V1)
         // A P-256 propose with a key that cannot be verified goes where it always went.

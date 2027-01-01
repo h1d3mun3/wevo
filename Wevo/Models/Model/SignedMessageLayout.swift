@@ -57,6 +57,21 @@ nonisolated enum SignedMessageLayout {
     }
 }
 
+extension SignatureSuiteID {
+    /// The version of the proposes that this suite signs: v2 for every suite but the first.
+    nonisolated var signatureVersion: Int {
+        self == .p256V1 ? 1 : SignedMessageV2.signatureVersion
+    }
+}
+
+extension Date {
+    /// The instant that a signed message can name: whole milliseconds. So the stored date, the message
+    /// and what is sent agree, however a date is rendered later (Decision 0008).
+    var roundedToSignedMilliseconds: Date {
+        ProposeAPIClient.iso8601Date(from: ProposeAPIClient.iso8601String(from: self)) ?? self
+    }
+}
+
 extension Propose {
     var signedMessageLayout: SignedMessageLayout {
         get throws {
