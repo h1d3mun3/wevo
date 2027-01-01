@@ -26,7 +26,7 @@ struct CreateContactUseCaseImpl {
 extension CreateContactUseCaseImpl: CreateContactUseCase {
     func execute(nickname: String, publicKey: String) throws {
         let trimmedPublicKey = publicKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard PublicKeyMaterial.isP256Key(trimmedPublicKey) else {
+        guard PublicKeyMaterial.usableSuiteID(of: trimmedPublicKey) != nil else {
             throw ContactPublicKeyError.unusable
         }
         let existing = try contactRepository.fetchAll()

@@ -56,6 +56,12 @@ struct ContactPublicKeyTests {
         #expect(repository.createdContact?.publicKey == key)
     }
 
+    /// Pasted text can have whitespace around it.
+    @Test func testAcceptsAPastedMLDSAKey() throws {
+        try CreateContactUseCaseImpl(contactRepository: repository).execute(nickname: "Alice", publicKey: " \(Self.mldsa)\n")
+        #expect(repository.createdContact?.publicKey == Self.mldsa)
+    }
+
     @Test func testImportsAnMLDSAKey() throws {
         try ImportContactFromExportUseCaseImpl(contactRepository: repository)
             .execute(exportData: importedFile(version: 2, publicKey: Self.mldsa), nickname: "Alice")
