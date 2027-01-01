@@ -18,12 +18,15 @@ struct ProposeSettingsDetailViewModelTests {
         creatorPartTimestamp: String? = nil,
         counterpartyPartTimestamp: String? = nil,
         creatorDissolveTimestamp: String? = nil,
-        counterpartyDissolveTimestamp: String? = nil
+        counterpartyDissolveTimestamp: String? = nil,
+        payloadHash: String? = nil,
+        isReadOnly: Bool = false
     ) -> Propose {
         Propose(
             id: UUID(),
             spaceID: UUID(),
             message: "test message",
+            payloadHash: payloadHash,
             creatorPublicKey: "creatorPubKey",
             creatorSignature: "creatorSig",
             counterpartyPublicKey: "counterpartyPubKey",
@@ -35,7 +38,8 @@ struct ProposeSettingsDetailViewModelTests {
             creatorDissolveTimestamp: creatorDissolveTimestamp,
             counterpartyDissolveTimestamp: counterpartyDissolveTimestamp,
             createdAt: .now,
-            updatedAt: .now
+            updatedAt: .now,
+            isReadOnly: isReadOnly
         )
     }
 
@@ -89,6 +93,18 @@ struct ProposeSettingsDetailViewModelTests {
     @Test func testHasEventTimestampsTrueWhenCounterpartyDissolveTimestampPresent() {
         let vm = makeViewModel(propose: makePropose(counterpartyDissolveTimestamp: "2026-01-01T00:00:00Z"))
         #expect(vm.hasEventTimestamps == true)
+    }
+
+    // MARK: - isHashValid
+
+    @Test func testHashIsCheckedUnlessReadOnly() async {
+        for (hash, isReadOnly, expected) in [
+            (nil, false, true), ("other", false, false), (nil, true, nil), ("other", true, nil),
+        ] as [(String?, Bool, Bool?)] {
+            let vm = makeViewModel(propose: makePropose(payloadHash: hash, isReadOnly: isReadOnly))
+            await vm.load()
+            #expect(vm.isHashValid == expected)
+        }
     }
 
     // MARK: - nickname(for:)

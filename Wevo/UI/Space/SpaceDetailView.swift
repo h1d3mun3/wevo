@@ -66,20 +66,21 @@ private struct SpaceDetailContent: View {
                 let displayProposes = viewModel.selectedTab == .active
                     ? viewModel.activeProposes
                     : viewModel.completedProposes
+                let unverifiableProposes = viewModel.selectedTab == .active
+                    ? viewModel.unverifiableProposes
+                    : []
 
-                if displayProposes.isEmpty {
+                if displayProposes.isEmpty && unverifiableProposes.isEmpty {
                     Spacer()
                     EmptyProposeView(hasDefaultIdentity: viewModel.defaultIdentity != nil)
                     Spacer()
                 } else {
                     List {
-                        ForEach(displayProposes, id: \.rowID) { propose in
-                            ProposeRowView(
-                                propose: propose,
-                                space: viewModel.currentSpace,
-                                onSigned: { viewModel.loadProposesFromLocal() },
-                                serverCheckTrigger: viewModel.serverCheckTrigger
-                            )
+                        rows(displayProposes)
+                        if !unverifiableProposes.isEmpty {
+                            Section("Cannot Verify") {
+                                rows(unverifiableProposes)
+                            }
                         }
                     }
                     .listStyle(.plain)
@@ -126,6 +127,17 @@ private struct SpaceDetailContent: View {
         }
         .onChange(of: viewModel.shouldDismiss) { _, should in
             if should { dismiss() }
+        }
+    }
+
+    private func rows(_ proposes: [Propose]) -> some View {
+        ForEach(proposes, id: \.rowID) { propose in
+            ProposeRowView(
+                propose: propose,
+                space: viewModel.currentSpace,
+                onSigned: { viewModel.loadProposesFromLocal() },
+                serverCheckTrigger: viewModel.serverCheckTrigger
+            )
         }
     }
 }

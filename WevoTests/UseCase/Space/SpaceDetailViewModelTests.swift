@@ -26,7 +26,8 @@ struct SpaceDetailViewModelTests {
     private func makePropose(
         spaceID: UUID = UUID(),
         counterpartySignSignature: String? = nil,
-        counterpartyDissolveSignature: String? = nil
+        counterpartyDissolveSignature: String? = nil,
+        isReadOnly: Bool = false
     ) -> Propose {
         Propose(
             id: UUID(),
@@ -38,7 +39,8 @@ struct SpaceDetailViewModelTests {
             counterpartySignSignature: counterpartySignSignature,
             counterpartyDissolveSignature: counterpartyDissolveSignature,
             createdAt: .now,
-            updatedAt: .now
+            updatedAt: .now,
+            isReadOnly: isReadOnly
         )
     }
 
@@ -80,6 +82,18 @@ struct SpaceDetailViewModelTests {
 
         #expect(vm.activeProposes.count == 2)
         #expect(vm.completedProposes.count == 1)
+    }
+
+    @Test func testReadOnlyProposesAreNeitherActiveNorCompleted() {
+        let vm = makeViewModel()
+        let readOnly = makePropose(isReadOnly: true)
+        let readOnlyDissolved = makePropose(counterpartyDissolveSignature: "dissolveSig", isReadOnly: true)
+        let proposed = makePropose()
+        vm.proposes = [readOnly, proposed, readOnlyDissolved]
+
+        #expect(vm.activeProposes.map(\.id) == [proposed.id])
+        #expect(vm.completedProposes.isEmpty)
+        #expect(vm.unverifiableProposes.map(\.id) == [readOnly.id, readOnlyDissolved.id])
     }
 
     @Test func testActiveProposesEmptyWhenNoProposesLoaded() {
