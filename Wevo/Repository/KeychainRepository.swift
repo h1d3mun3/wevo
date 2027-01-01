@@ -49,6 +49,8 @@ enum KeychainError: Error, Equatable {
     case unhandledError(status: OSStatus)
     case biometricAuthFailed
     case accessControlCreationFailed
+    /// A replacement failed, and what it had changed could not be put back.
+    case restoreFailed
 }
 
 protocol KeychainRepository {
@@ -58,6 +60,11 @@ protocol KeychainRepository {
     /// Every identity with this ID: sync can bring together a P-256 one and a tagged one.
     func getIdentities(id: UUID) throws -> [Identity]
     func getPrivateKey(id: UUID) throws -> PrivateKeyMaterial
+    /// Whether a P-256 private key is stored under this ID, with or without metadata.
+    func hasUntaggedPrivateKey(id: UUID) throws -> Bool
+    /// Overwrites the P-256 identity under this ID. If this throws, the previous one is still there,
+    /// unless the error is `restoreFailed`.
+    func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
     func updateNickname(id: UUID, newNickname: String) throws
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws
     func deleteAllIdentityKeys() throws
@@ -122,6 +129,8 @@ final class KeychainRepositoryImpl: KeychainRepository {
             return
         }
         try requireNoItem(in: taggedMetadataItems, id: id)
+        // A key without metadata is possible. Write nothing beside it.
+        try requireNoItem(in: KeychainItems(service: p256PrivateKeyService), id: id)
 
         let item = IdentityKeyChainItem(
             id: id,
@@ -129,7 +138,26 @@ final class KeychainRepositoryImpl: KeychainRepository {
             privateKey: privateKey,
             publicKey: publicKey
         )
-        try saveIdentityKey(item)
+        // First, so that a refused key leaves no metadata behind.
+        let privateKeyBytes = try item.privateKey.untaggedP256Bytes
+        try saveIdentityMetadata(item)
+        do {
+            try savePrivateKey(privateKeyBytes, id: id)
+        } catch {
+            removeAddedMetadata(id: id)
+            throw error
+        }
+    }
+
+    /// Takes back the metadata that a failed `createIdentity` added, and no other item.
+    private func removeAddedMetadata(id: UUID) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: p256MetadataService,
+            kSecAttrAccount as String: id.uuidString,
+            kSecAttrSynchronizable as String: true
+        ]
+        _ = writes.delete(query as CFDictionary)
     }
 
     /// Create an Identity in a suite other than P-256. Not private, so that tests can store a suite
@@ -172,44 +200,31 @@ final class KeychainRepositoryImpl: KeychainRepository {
 
     /// Save IdentityKey metadata
     private func saveIdentityMetadata(_ item: IdentityKeyChainItem) throws {
-        let encoder = JSONEncoder()
-        let metadata = IdentityMetadataKeychainItem(
-            id: item.id,
-            nickname: item.nickname,
-            publicKey: item.publicKey
+        try addItem(
+            try encodedMetadata(id: item.id, nickname: item.nickname, publicKey: item.publicKey),
+            service: p256MetadataService, id: item.id
         )
-        let metadataData = try encoder.encode(metadata)
-        
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: p256MetadataService,
-            kSecAttrAccount as String: item.id.uuidString,
-            kSecValueData as String: metadataData,
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
-            kSecAttrSynchronizable as String: true
-        ]
-        
-        let status = writes.add(query as CFDictionary)
-        
-        guard status != errSecDuplicateItem else {
-            throw KeychainError.duplicateItem
-        }
-        
-        guard status == errSecSuccess else {
-            throw KeychainError.unhandledError(status: status)
-        }
     }
     
     /// Save the private key
     private func savePrivateKey(_ privateKey: Data, id: UUID) throws {
-        let encoder = JSONEncoder()
-        let privateKeyData = try encoder.encode(PrivateKeyData(privateKey: privateKey))
-        
+        try addItem(try encodedPrivateKey(privateKey), service: p256PrivateKeyService, id: id)
+    }
+
+    private func encodedMetadata(id: UUID, nickname: String, publicKey: String) throws -> Data {
+        try JSONEncoder().encode(IdentityMetadataKeychainItem(id: id, nickname: nickname, publicKey: publicKey))
+    }
+
+    private func encodedPrivateKey(_ privateKey: Data) throws -> Data {
+        try JSONEncoder().encode(PrivateKeyData(privateKey: privateKey))
+    }
+
+    private func addItem(_ data: Data, service: String, id: UUID) throws {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: p256PrivateKeyService,
+            kSecAttrService as String: service,
             kSecAttrAccount as String: id.uuidString,
-            kSecValueData as String: privateKeyData,
+            kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
             kSecAttrSynchronizable as String: true
         ]
@@ -222,6 +237,73 @@ final class KeychainRepositoryImpl: KeychainRepository {
         
         guard status == errSecSuccess else {
             throw KeychainError.unhandledError(status: status)
+        }
+    }
+
+    /// Changes the data of an item in place, which leaves its other attributes as they are.
+    private func updateItem(_ data: Data, service: String, id: UUID) throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: id.uuidString,
+            kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
+        ]
+        let status = writes.update(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        guard status == errSecSuccess else {
+            if status == errSecItemNotFound { throw KeychainError.itemNotFound }
+            throw KeychainError.unhandledError(status: status)
+        }
+    }
+
+    // MARK: - Replace
+
+    func hasUntaggedPrivateKey(id: UUID) throws -> Bool {
+        try storedData(service: p256PrivateKeyService, id: id) != nil
+    }
+
+    /// Nothing is deleted. A delete would sync to the other devices, and a failed save after it would
+    /// leave no key. The items that exist are updated in place, and put back if a later write fails.
+    func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
+        let publicKey = try privateKey.publicKey
+        let keyData = try encodedPrivateKey(try privateKey.untaggedP256Bytes)
+        let metadataData = try encodedMetadata(id: id, nickname: nickname, publicKey: publicKey)
+        try requireNoItem(in: taggedMetadataItems, id: id)
+
+        let key = (service: p256PrivateKeyService, data: keyData,
+                   previous: try storedData(service: p256PrivateKeyService, id: id))
+        let metadata = (service: p256MetadataService, data: metadataData,
+                        previous: try storedData(service: p256MetadataService, id: id))
+
+        // An item that exists is written first, so that only an update ever has to be undone. With
+        // both, the key is written last: the old one is then never overwritten unless everything
+        // else succeeded, even if the restore fails too or the app is killed in between.
+        let (first, second) = metadata.previous != nil ? (metadata, key) : (key, metadata)
+        guard let original = first.previous else {
+            return try createIdentity(id: id, nickname: nickname, privateKey: privateKey)
+        }
+
+        try updateItem(first.data, service: first.service, id: id)
+        do {
+            if second.previous == nil {
+                try addItem(second.data, service: second.service, id: id)
+            } else {
+                try updateItem(second.data, service: second.service, id: id)
+            }
+        } catch {
+            do {
+                try updateItem(original, service: first.service, id: id)
+            } catch {
+                throw KeychainError.restoreFailed
+            }
+            throw error
+        }
+    }
+
+    private func storedData(service: String, id: UUID) throws -> Data? {
+        do {
+            return try readRawKeychainData(service: service, account: id.uuidString)
+        } catch KeychainError.itemNotFound {
+            return nil
         }
     }
 
