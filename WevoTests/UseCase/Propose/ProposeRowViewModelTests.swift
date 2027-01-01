@@ -641,7 +641,6 @@ struct ProposeRowViewModelTests {
         deps.proposeRepository = proposes
         deps.keychainRepository = keychain
         let me = Identity(id: UUID(), nickname: "Me", publicKey: testKey("counterpartyPubKey"))
-        keychain.getIdentityResult = me
         let isSigned = action == .honor || action == .part
         let propose = makePropose(counterpartySignSignature: isSigned ? "sig" : nil)
         proposes.fetchByIDResult = propose

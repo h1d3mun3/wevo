@@ -9,7 +9,7 @@ import Foundation
 import os
 
 protocol HonorProposeUseCase {
-    func execute(propose: Propose, identityID: UUID, serverURLs: [String]) async throws
+    func execute(propose: Propose, identity: Identity, serverURLs: [String]) async throws
 }
 
 enum HonorProposeUseCaseError: Error {
@@ -32,7 +32,7 @@ struct HonorProposeUseCaseImpl {
 }
 
 extension HonorProposeUseCaseImpl: HonorProposeUseCase {
-    func execute(propose input: Propose, identityID: UUID, serverURLs: [String]) async throws {
+    func execute(propose input: Propose, identity: Identity, serverURLs: [String]) async throws {
         // Re-fetch the latest persisted copy so a stale in-memory snapshot can never silently
         // overwrite newer signatures recorded after this row was seeded.
         let propose = (try? proposeRepository.fetchLatest(of: input)) ?? input
@@ -40,8 +40,6 @@ extension HonorProposeUseCaseImpl: HonorProposeUseCase {
         guard propose.localStatus == .signed else {
             throw HonorProposeUseCaseError.statusIsNotSigned
         }
-
-        let identity = try keychainRepository.getIdentity(id: identityID)
 
         // Only creator or counterparty can honor
         let isCreator = identity.publicKey == propose.creatorPublicKey

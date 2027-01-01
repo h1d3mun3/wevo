@@ -37,12 +37,10 @@ struct SignProposeUseCaseTests {
         let mockPropose = MockProposeRepository()
 
         let proposeID = UUID()
-        let identityID = UUID()
         let counterpartyKey = testKey("counterpartyPubKey")
         let testPropose = makePropose(id: proposeID, counterpartyPublicKey: counterpartyKey)
 
-        let testIdentity = Identity(id: identityID, nickname: "Bob", publicKey: counterpartyKey)
-        mockKeychain.getIdentityResult = testIdentity
+        let testIdentity = Identity(id: UUID(), nickname: "Bob", publicKey: counterpartyKey)
         mockKeychain.signMessageResult = "newCounterpartySig"
 
         let useCase = SignProposeUseCaseImpl(
@@ -52,7 +50,7 @@ struct SignProposeUseCaseTests {
         )
 
         // Act
-        try await useCase.execute(propose: testPropose, identityID: identityID, serverURLs: ["https://example.com"])
+        try await useCase.execute(propose: testPropose, identity: testIdentity, serverURLs: ["https://example.com"])
 
         // Assert: counterpartySignSignature is set
         #expect(mockPropose.updateCalled == true)
@@ -66,12 +64,10 @@ struct SignProposeUseCaseTests {
         let mockPropose = MockProposeRepository()
 
         let proposeID = UUID()
-        let identityID = UUID()
         let counterpartyKey = testKey("counterpartyPubKey")
         let testPropose = makePropose(id: proposeID, counterpartyPublicKey: counterpartyKey)
 
-        let testIdentity = Identity(id: identityID, nickname: "Bob", publicKey: counterpartyKey)
-        mockKeychain.getIdentityResult = testIdentity
+        let testIdentity = Identity(id: UUID(), nickname: "Bob", publicKey: counterpartyKey)
         mockKeychain.signMessageResult = "newCounterpartySig"
 
         let useCase = SignProposeUseCaseImpl(
@@ -81,7 +77,7 @@ struct SignProposeUseCaseTests {
         )
 
         // Act
-        try await useCase.execute(propose: testPropose, identityID: identityID, serverURLs: ["https://example.com"])
+        try await useCase.execute(propose: testPropose, identity: testIdentity, serverURLs: ["https://example.com"])
 
         // Assert: status is signed after signing
         #expect(mockPropose.updatedPropose?.localStatus == .signed)
@@ -93,13 +89,11 @@ struct SignProposeUseCaseTests {
         let mockPropose = MockProposeRepository()
 
         let proposeID = UUID()
-        let identityID = UUID()
         let creatorKey = testKey("creatorPubKey")
         // Creator attempts to Sign (counterpartyPublicKey is a different key)
         let testPropose = makePropose(id: proposeID, creatorPublicKey: creatorKey, counterpartyPublicKey: testKey("differentKey"))
 
-        let testIdentity = Identity(id: identityID, nickname: "Alice", publicKey: creatorKey)
-        mockKeychain.getIdentityResult = testIdentity
+        let testIdentity = Identity(id: UUID(), nickname: "Alice", publicKey: creatorKey)
 
         let useCase = SignProposeUseCaseImpl(
             keychainRepository: mockKeychain,
@@ -109,7 +103,7 @@ struct SignProposeUseCaseTests {
 
         // Act & Assert: notCounterparty error is thrown
         await #expect(throws: SignProposeUseCaseError.notCounterparty) {
-            try await useCase.execute(propose: testPropose, identityID: identityID, serverURLs: ["https://example.com"])
+            try await useCase.execute(propose: testPropose, identity: testIdentity, serverURLs: ["https://example.com"])
         }
     }
 
@@ -118,12 +112,10 @@ struct SignProposeUseCaseTests {
         let mockKeychain = MockKeychainRepository()
         let mockPropose = MockProposeRepository()
 
-        let identityID = UUID()
         let testPropose = makePropose(creatorPublicKey: testKey("creatorKey"), counterpartyPublicKey: testKey("counterpartyKey"))
 
         // Attempt to Sign with an unrelated key
-        let unrelatedIdentity = Identity(id: identityID, nickname: "Eve", publicKey: testKey("unrelatedKey"))
-        mockKeychain.getIdentityResult = unrelatedIdentity
+        let unrelatedIdentity = Identity(id: UUID(), nickname: "Eve", publicKey: testKey("unrelatedKey"))
 
         let useCase = SignProposeUseCaseImpl(
             keychainRepository: mockKeychain,
@@ -133,7 +125,7 @@ struct SignProposeUseCaseTests {
 
         // Act & Assert
         await #expect(throws: SignProposeUseCaseError.notCounterparty) {
-            try await useCase.execute(propose: testPropose, identityID: identityID, serverURLs: ["https://example.com"])
+            try await useCase.execute(propose: testPropose, identity: unrelatedIdentity, serverURLs: ["https://example.com"])
         }
     }
 
@@ -143,12 +135,10 @@ struct SignProposeUseCaseTests {
         let mockPropose = MockProposeRepository()
 
         let proposeID = UUID()
-        let identityID = UUID()
         let counterpartyKey = testKey("counterpartyKey")
         let testPropose = makePropose(id: proposeID, counterpartyPublicKey: counterpartyKey)
 
-        let testIdentity = Identity(id: identityID, nickname: "Bob", publicKey: counterpartyKey)
-        mockKeychain.getIdentityResult = testIdentity
+        let testIdentity = Identity(id: UUID(), nickname: "Bob", publicKey: counterpartyKey)
         mockKeychain.signMessageResult = "newsignature"
         mockPropose.updateError = NSError(domain: "Test", code: -1)
 
@@ -160,26 +150,7 @@ struct SignProposeUseCaseTests {
 
         // Act & Assert
         await #expect(throws: SignProposeUseCaseError.failedToSavePropose) {
-            try await useCase.execute(propose: testPropose, identityID: identityID, serverURLs: ["https://example.com"])
-        }
-    }
-
-    @Test func testThrowsWhenGetIdentityFails() async throws {
-        // Arrange
-        let mockKeychain = MockKeychainRepository()
-        let mockPropose = MockProposeRepository()
-
-        mockKeychain.getIdentityError = KeychainError.itemNotFound
-
-        let useCase = SignProposeUseCaseImpl(
-            keychainRepository: mockKeychain,
-            proposeRepository: mockPropose,
-            apiClient: MockProposeAPIClient()
-        )
-
-        // Act & Assert
-        await #expect(throws: KeychainError.itemNotFound) {
-            try await useCase.execute(propose: makePropose(), identityID: UUID(), serverURLs: ["https://example.com"])
+            try await useCase.execute(propose: testPropose, identity: testIdentity, serverURLs: ["https://example.com"])
         }
     }
 
@@ -189,12 +160,10 @@ struct SignProposeUseCaseTests {
         let mockPropose = MockProposeRepository()
 
         let proposeID = UUID()
-        let identityID = UUID()
         let counterpartyKey = testKey("counterpartyKey")
         let testPropose = makePropose(id: proposeID, counterpartyPublicKey: counterpartyKey)
 
-        let testIdentity = Identity(id: identityID, nickname: "Bob", publicKey: counterpartyKey)
-        mockKeychain.getIdentityResult = testIdentity
+        let testIdentity = Identity(id: UUID(), nickname: "Bob", publicKey: counterpartyKey)
         mockKeychain.signMessageError = KeychainError.biometricAuthFailed
 
         let useCase = SignProposeUseCaseImpl(
@@ -205,7 +174,7 @@ struct SignProposeUseCaseTests {
 
         // Act & Assert
         await #expect(throws: KeychainError.biometricAuthFailed) {
-            try await useCase.execute(propose: testPropose, identityID: identityID, serverURLs: ["https://example.com"])
+            try await useCase.execute(propose: testPropose, identity: testIdentity, serverURLs: ["https://example.com"])
         }
     }
 
@@ -215,12 +184,10 @@ struct SignProposeUseCaseTests {
         let mockPropose = MockProposeRepository()
         let mockAPI = MockProposeAPIClient()
 
-        let identityID = UUID()
         let counterpartyKey = testKey("counterpartyKey")
         let testPropose = makePropose(counterpartyPublicKey: counterpartyKey)
 
-        let testIdentity = Identity(id: identityID, nickname: "Bob", publicKey: counterpartyKey)
-        mockKeychain.getIdentityResult = testIdentity
+        let testIdentity = Identity(id: UUID(), nickname: "Bob", publicKey: counterpartyKey)
         mockKeychain.signMessageResult = "signature"
         mockAPI.signProposeError = NSError(domain: "Test", code: -1)
 
@@ -232,7 +199,7 @@ struct SignProposeUseCaseTests {
 
         // Act & Assert: local save succeeds but API send throws
         await #expect(throws: NSError.self) {
-            try await useCase.execute(propose: testPropose, identityID: identityID, serverURLs: ["https://example.com"])
+            try await useCase.execute(propose: testPropose, identity: testIdentity, serverURLs: ["https://example.com"])
         }
         // local save was performed
         #expect(mockPropose.updateCalled == true)
@@ -245,10 +212,11 @@ struct SignProposeUseCaseTests {
 
         let propose = makePropose(counterpartySignSignature: "alreadySigned")
 
+        let identity = Identity(id: UUID(), nickname: "Bob", publicKey: testKey("counterpartyKey"))
         let useCase = SignProposeUseCaseImpl(keychainRepository: mockKeychain, proposeRepository: mockRepo, apiClient: mockAPI)
 
         await #expect(throws: SignProposeUseCaseError.statusIsNotProposed) {
-            try await useCase.execute(propose: propose, identityID: UUID(), serverURLs: ["https://example.com"])
+            try await useCase.execute(propose: propose, identity: identity, serverURLs: ["https://example.com"])
         }
         #expect(mockAPI.signProposeCalled == false)
     }
@@ -260,7 +228,7 @@ struct SignProposeUseCaseTests {
         let mockAPI = MockProposeAPIClient()
 
         let counterpartyID = UUID()
-        mockKeychain.getIdentityResult = Identity(id: counterpartyID, nickname: "Bob", publicKey: testKey("counterpartyKey"))
+        let identity = Identity(id: counterpartyID, nickname: "Bob", publicKey: testKey("counterpartyKey"))
 
         let useCase = SignProposeUseCaseImpl(
             keychainRepository: mockKeychain,
@@ -269,7 +237,7 @@ struct SignProposeUseCaseTests {
         )
 
         // Act
-        try await useCase.execute(propose: makePropose(), identityID: counterpartyID, serverURLs: [])
+        try await useCase.execute(propose: makePropose(), identity: identity, serverURLs: [])
 
         // Assert: saved locally, server not called
         #expect(mockRepo.updateCalled == true)

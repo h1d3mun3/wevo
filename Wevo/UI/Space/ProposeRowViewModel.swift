@@ -224,7 +224,7 @@ final class ProposeRowViewModel {
             )
             do {
                 try await allowingUnsupportedServers {
-                    try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+                    try await useCase.execute(propose: propose, identity: identity, serverURLs: space.urls)
                 }
             } catch SignProposeUseCaseError.notCounterparty {
                 throw ActionError("This identity is not the Counterparty")
@@ -242,7 +242,7 @@ final class ProposeRowViewModel {
                 apiClient: apiClient
             )
             try await allowingUnsupportedServers {
-                try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+                try await useCase.execute(propose: propose, identity: identity, serverURLs: space.urls)
             }
             reloadPropose()
             pendingServerUpdate = nil
@@ -257,7 +257,7 @@ final class ProposeRowViewModel {
                 apiClient: apiClient
             )
             try await allowingUnsupportedServers {
-                try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+                try await useCase.execute(propose: propose, identity: identity, serverURLs: space.urls)
             }
             reloadPropose()
             pendingServerUpdate = nil
@@ -273,7 +273,7 @@ final class ProposeRowViewModel {
                 apiClient: apiClient
             )
             try await allowingUnsupportedServers {
-                try await useCase.execute(propose: propose, identityID: identity.id, serverURLs: space.urls)
+                try await useCase.execute(propose: propose, identity: identity, serverURLs: space.urls)
             }
             reloadPropose()
             pendingServerUpdate = nil

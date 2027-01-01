@@ -9,7 +9,7 @@ import Foundation
 import os
 
 protocol DissolveProposeUseCase {
-    func execute(propose: Propose, identityID: UUID, serverURLs: [String]) async throws
+    func execute(propose: Propose, identity: Identity, serverURLs: [String]) async throws
 }
 
 enum DissolveProposeUseCaseError: Error {
@@ -32,7 +32,7 @@ struct DissolveProposeUseCaseImpl {
 }
 
 extension DissolveProposeUseCaseImpl: DissolveProposeUseCase {
-    func execute(propose input: Propose, identityID: UUID, serverURLs: [String]) async throws {
+    func execute(propose input: Propose, identity: Identity, serverURLs: [String]) async throws {
         // Re-fetch the latest persisted copy so a stale in-memory snapshot can never silently
         // overwrite newer signatures recorded after this row was seeded.
         let propose = (try? proposeRepository.fetchLatest(of: input)) ?? input
@@ -40,8 +40,6 @@ extension DissolveProposeUseCaseImpl: DissolveProposeUseCase {
         guard propose.localStatus == .proposed else {
             throw DissolveProposeUseCaseError.statusIsNotProposed
         }
-
-        let identity = try keychainRepository.getIdentity(id: identityID)
 
         // Only creator or counterparty can dissolve
         let isCreator = identity.publicKey == propose.creatorPublicKey

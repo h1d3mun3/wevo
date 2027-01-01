@@ -68,7 +68,7 @@ final class CreateProposeViewModel {
         )
         do {
             try await useCase.execute(
-                identityID: identity.id,
+                identity: identity,
                 spaceID: space.id,
                 message: message,
                 counterpartyPublicKey: contact.publicKey

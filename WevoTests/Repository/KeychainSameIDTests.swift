@@ -168,6 +168,30 @@ struct KeychainSameIDTests {
             try useCase.execute(identity: identity(isTagged: true), passphrase: passphrase)
         }
     }
+
+    // MARK: - Propose
+
+    @Test(arguments: [false, true])
+    func testCreatesAProposeAsTheChosenOne(isTagged: Bool) async throws {
+        defer { try? repo.deleteAllIdentityKeys() }
+        try createBoth()
+        let identity = try identity(isTagged: isTagged)
+        let counterparty = try PrivateKeyMaterial.make(isTagged ? .mldsa65V1 : .p256V1).publicKey
+        let spaces = MockSpaceRepository(), proposes = MockProposeRepository()
+        spaces.fetchByIDResult = Space(
+            id: UUID(), name: "Space", url: "", defaultIdentityID: id, orderIndex: 0, createdAt: .now, updatedAt: .now
+        )
+
+        try await CreateProposeUseCaseImpl(keychainRepository: repo, spaceRepository: spaces, proposeRepository: proposes)
+            .execute(identity: identity, spaceID: UUID(), message: "message", counterpartyPublicKey: counterparty)
+
+        let propose = try #require(proposes.createdPropose)
+        #expect(try propose.creatorPublicKey == (isTagged ? taggedKey : p256Key).publicKey)
+        #expect(propose.signatureVersion == (isTagged ? 2 : 1))
+        #expect(repo.isValidSignature(
+            propose.creatorSignature, for: try ProposeMessages(propose).proposed, publicKey: propose.creatorPublicKey
+        ))
+    }
 }
 
 #endif

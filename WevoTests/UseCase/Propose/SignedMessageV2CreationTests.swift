@@ -12,7 +12,7 @@ struct SignedMessageV2CreationTests {
     private let proposes = MockProposeRepository()
     private let client = MockProposeAPIClient()
 
-    private func create(as keychain: KeychainRepository, counterparty: String) async throws -> Propose {
+    private func create(as keychain: MockKeychainRepository, counterparty: String) async throws -> Propose {
         let spaces = MockSpaceRepository()
         spaces.fetchByIDResult = Space(
             id: UUID(), name: "Space", urls: ["https://example.com"], defaultIdentityID: nil, orderIndex: 0,
@@ -20,7 +20,7 @@ struct SignedMessageV2CreationTests {
         )
         try await CreateProposeUseCaseImpl(
             keychainRepository: keychain, spaceRepository: spaces, proposeRepository: proposes, apiClient: client
-        ).execute(identityID: UUID(), spaceID: UUID(), message: "message", counterpartyPublicKey: counterparty)
+        ).execute(identity: keychain.identity, spaceID: UUID(), message: "message", counterpartyPublicKey: counterparty)
         return try #require(proposes.createdPropose)
     }
 
@@ -35,7 +35,7 @@ struct SignedMessageV2CreationTests {
     @Test func testRoundTrip() async throws {
         let creator = try MockKeychainRepository.holding(.make(.mldsa65V1))
         let counterparty = try MockKeychainRepository.holding(.make(.mldsa65V1))
-        let counterpartyKey = try #require(counterparty.getIdentityResult?.publicKey)
+        let counterpartyKey = counterparty.identity.publicKey
 
         let created = try await create(as: creator, counterparty: counterpartyKey)
         #expect(created.signatureVersion == 2)
@@ -45,7 +45,7 @@ struct SignedMessageV2CreationTests {
             .execute(propose: created, spaceID: UUID())
         let imported = try #require(received.createdPropose)
         try await SignProposeUseCaseImpl(keychainRepository: counterparty, proposeRepository: received)
-            .execute(propose: imported, identityID: UUID(), serverURLs: [])
+            .execute(propose: imported, identity: counterparty.identity, serverURLs: [])
         let signed = try #require(received.updatedPropose)
 
         proposes.fetchByIDResult = created
@@ -53,14 +53,14 @@ struct SignedMessageV2CreationTests {
             .execute(propose: signed, spaceID: UUID())
         proposes.fetchByIDResult = proposes.updatedPropose
         try await HonorProposeUseCaseImpl(keychainRepository: creator, proposeRepository: proposes)
-            .execute(propose: created, identityID: UUID(), serverURLs: [])
+            .execute(propose: created, identity: creator.identity, serverURLs: [])
         let honored = try #require(proposes.updatedPropose)
         #expect(honored.creatorHonorSignature != nil)
         #expect(honored.verifiedLocalStatus(verify: creator.isValidSignature) == .signed)
 
         received.fetchByIDResult = signed
         try await HonorProposeUseCaseImpl(keychainRepository: counterparty, proposeRepository: received)
-            .execute(propose: signed, identityID: UUID(), serverURLs: [])
+            .execute(propose: signed, identity: counterparty.identity, serverURLs: [])
         proposes.fetchByIDResult = honored
         try ImportProposeUseCaseImpl(proposeRepository: proposes, keychainRepository: creator)
             .execute(propose: #require(received.updatedPropose), spaceID: UUID())

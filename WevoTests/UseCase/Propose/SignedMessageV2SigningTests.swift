@@ -16,20 +16,20 @@ struct SignedMessageV2SigningTests {
     private let vectors = SignedMessageV2Vectors.shared
     private let proposes = MockProposeRepository()
 
-    private func perform(_ action: Action, on propose: Propose, with keychain: KeychainRepository) async throws {
+    private func perform(_ action: Action, on propose: Propose, with keychain: MockKeychainRepository) async throws {
         switch action {
         case .sign:
             try await SignProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
-                .execute(propose: propose, identityID: UUID(), serverURLs: [])
+                .execute(propose: propose, identity: keychain.identity, serverURLs: [])
         case .honor:
             try await HonorProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
-                .execute(propose: propose, identityID: UUID(), serverURLs: [])
+                .execute(propose: propose, identity: keychain.identity, serverURLs: [])
         case .part:
             try await PartProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
-                .execute(propose: propose, identityID: UUID(), serverURLs: [])
+                .execute(propose: propose, identity: keychain.identity, serverURLs: [])
         case .dissolve:
             try await DissolveProposeUseCaseImpl(keychainRepository: keychain, proposeRepository: proposes)
-                .execute(propose: propose, identityID: UUID(), serverURLs: [])
+                .execute(propose: propose, identity: keychain.identity, serverURLs: [])
         }
     }
 
@@ -56,7 +56,9 @@ struct SignedMessageV2SigningTests {
     func testSignsTheV2Message(action: Action, asCreator: Bool) async throws {
         if action == .sign && asCreator { return }
         let key = vectors.keys[asCreator ? 0 : 1]
-        try await perform(action, on: propose(for: action), with: MockKeychainRepository.holding(key))
+        let keychain = try MockKeychainRepository.holding(key)
+        try await perform(action, on: propose(for: action), with: keychain)
+        #expect(keychain.signMessageCalledWithIdentity?.rowID == keychain.identity.rowID)
 
         let updated = try #require(proposes.updatedPropose)
         let (signature, timestamp) = self.signature(action, in: updated, asCreator: asCreator)

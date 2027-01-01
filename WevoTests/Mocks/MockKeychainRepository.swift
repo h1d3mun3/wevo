@@ -59,6 +59,9 @@ class MockKeychainRepository: KeychainRepository {
     var migrateKeyError: Error?
     var migrateKeyCalledWithID: UUID?
 
+    /// Who a test acts as, for helpers that return a mock. The mock itself does not use it.
+    var identity = Identity(id: UUID(), nickname: "Me", publicKey: testKey("me"))
+
     /// If set, signatures are made with this key and verified for real, and the results below are not used.
     var realKey: PrivateKeyMaterial?
 

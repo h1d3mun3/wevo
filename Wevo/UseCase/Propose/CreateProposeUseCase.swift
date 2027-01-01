@@ -10,7 +10,7 @@ import CryptoKit
 import os
 
 protocol CreateProposeUseCase {
-    func execute(identityID: UUID, spaceID: UUID, message: String, counterpartyPublicKey: String) async throws
+    func execute(identity: Identity, spaceID: UUID, message: String, counterpartyPublicKey: String) async throws
 }
 
 struct CreateProposeUseCaseImpl {
@@ -32,10 +32,9 @@ struct CreateProposeUseCaseImpl {
 }
 
 extension CreateProposeUseCaseImpl: CreateProposeUseCase {
-    func execute(identityID: UUID, spaceID: UUID, message: String, counterpartyPublicKey: String) async throws {
+    func execute(identity: Identity, spaceID: UUID, message: String, counterpartyPublicKey: String) async throws {
         let trimmedMessage = message.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        let identity = try keychainRepository.getIdentity(id: identityID)
         let space = try spaceRepository.fetch(by: spaceID)
 
         // The version follows from the creator's key. The counterparty's has to be of the same suite.
