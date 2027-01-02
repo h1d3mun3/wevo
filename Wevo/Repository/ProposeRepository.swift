@@ -62,7 +62,7 @@ final class ProposeRepositoryImpl: ProposeRepository {
         modelContext.insert(model)
         
         do {
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch {
             throw ProposeRepositoryError.saveError(error)
         }
@@ -161,7 +161,7 @@ final class ProposeRepositoryImpl: ProposeRepository {
             
             ProposeConverter.updateModel(model, with: propose)
             
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch let error as ProposeRepositoryError {
             throw error
         } catch {
@@ -188,7 +188,7 @@ final class ProposeRepositoryImpl: ProposeRepository {
             }
             
             modelContext.delete(model)
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch let error as ProposeRepositoryError {
             throw error
         } catch {
@@ -209,7 +209,7 @@ final class ProposeRepositoryImpl: ProposeRepository {
             for model in models {
                 modelContext.delete(model)
             }
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch {
             throw ProposeRepositoryError.deleteError(error)
         }

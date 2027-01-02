@@ -71,7 +71,7 @@ final class TaggedContactRepository: ContactRepository {
 
     private func save(orThrow wrap: (Error) -> ContactRepositoryError) throws {
         do {
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch {
             throw wrap(error)
         }

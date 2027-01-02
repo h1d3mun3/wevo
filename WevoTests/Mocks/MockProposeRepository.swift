@@ -96,7 +96,7 @@ class MockProposeRepository: ProposeRepository {
             throw error
         }
         guard let result = fetchByIDResult else {
-            throw NSError(domain: "MockProposeRepository", code: -1, userInfo: [NSLocalizedDescriptionKey: "Propose not found"])
+            throw ProposeRepositoryError.proposeNotFound(id)
         }
         return result
     }

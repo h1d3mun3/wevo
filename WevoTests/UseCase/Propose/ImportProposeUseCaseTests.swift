@@ -98,6 +98,23 @@ struct ImportProposeUseCaseTests {
         }
     }
 
+    /// A propose that could not be looked up may well exist, so creating it could make a second one.
+    @Test(arguments: [
+        ProposeRepositoryError.fetchError(NSError(domain: "test", code: 1)),
+        NSError(domain: "test", code: 1),
+    ] as [any Error])
+    func testLookupErrorThrowsFailedToSaveAndStoresNothing(error: any Error) throws {
+        let mock = MockProposeRepository()
+        mock.fetchByIDError = error
+        let useCase = makeUseCase(proposeRepository: mock)
+
+        #expect(throws: ImportProposeUseCaseError.failedToSave) {
+            try useCase.execute(propose: makePropose(), spaceID: UUID())
+        }
+        #expect(mock.createCalled == false)
+        #expect(mock.updateCalled == false)
+    }
+
     // MARK: - Existing propose (update/merge path)
 
     @Test func testExistingProposeCallsUpdate() throws {

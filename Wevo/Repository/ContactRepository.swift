@@ -51,7 +51,7 @@ final class ContactRepositoryImpl: ContactRepository {
         modelContext.insert(model)
 
         do {
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch {
             throw ContactRepositoryError.saveError(error)
         }
@@ -112,7 +112,7 @@ final class ContactRepositoryImpl: ContactRepository {
             }
 
             ContactConverter.updateModel(model, with: contact)
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch let error as ContactRepositoryError {
             throw error
         } catch {
@@ -138,7 +138,7 @@ final class ContactRepositoryImpl: ContactRepository {
             }
 
             modelContext.delete(model)
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch let error as ContactRepositoryError {
             throw error
         } catch {
