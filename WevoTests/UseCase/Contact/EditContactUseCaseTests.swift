@@ -15,7 +15,7 @@ class MockGetContactUseCase: GetContactUseCase {
     var result: Contact?
     var error: Error?
 
-    func execute(id: UUID) throws -> Contact {
+    func execute(_ contact: Contact) throws -> Contact {
         if let error = error { throw error }
         guard let result = result else {
             throw NSError(domain: "MockGetContactUseCase", code: -1)
@@ -34,7 +34,8 @@ struct EditContactUseCaseTests {
         let mockGetContactUseCase = MockGetContactUseCase()
         let contactID = UUID()
         let createdAt = Date(timeIntervalSince1970: 1000)
-        mockGetContactUseCase.result = Contact(id: contactID, nickname: "Alice", publicKey: testKey("oldKey"), createdAt: createdAt)
+        let contact = Contact(id: contactID, nickname: "Alice", publicKey: testKey("oldKey"), createdAt: createdAt)
+        mockGetContactUseCase.result = contact
 
         let useCase = EditContactUseCaseImpl(
             contactRepository: mockRepository,
@@ -42,7 +43,7 @@ struct EditContactUseCaseTests {
         )
 
         // Act
-        try useCase.execute(id: contactID, nickname: "  Alice Updated  ", publicKey: "  \(testKey("newKey"))  ")
+        try useCase.execute(contact, nickname: "  Alice Updated  ", publicKey: "  \(testKey("newKey"))  ")
 
         // Assert
         #expect(mockRepository.updateCalled == true)
@@ -56,7 +57,8 @@ struct EditContactUseCaseTests {
         let mockGetContactUseCase = MockGetContactUseCase()
         let contactID = UUID()
         let createdAt = Date(timeIntervalSince1970: 1000)
-        mockGetContactUseCase.result = Contact(id: contactID, nickname: "Alice", publicKey: testKey("oldKey"), createdAt: createdAt)
+        let contact = Contact(id: contactID, nickname: "Alice", publicKey: testKey("oldKey"), createdAt: createdAt)
+        mockGetContactUseCase.result = contact
 
         let useCase = EditContactUseCaseImpl(
             contactRepository: mockRepository,
@@ -64,7 +66,7 @@ struct EditContactUseCaseTests {
         )
 
         // Act
-        try useCase.execute(id: contactID, nickname: "Alice Updated", publicKey: testKey("newKey"))
+        try useCase.execute(contact, nickname: "Alice Updated", publicKey: testKey("newKey"))
 
         // Assert
         #expect(mockRepository.updatedContact?.id == contactID)
@@ -75,6 +77,7 @@ struct EditContactUseCaseTests {
         // Arrange
         let mockRepository = MockContactRepository()
         let mockGetContactUseCase = MockGetContactUseCase()
+        let contact = Contact(id: UUID(), nickname: "Alice", publicKey: testKey("pk"), createdAt: .now)
         mockGetContactUseCase.error = NSError(domain: "Test", code: -1)
 
         let useCase = EditContactUseCaseImpl(
@@ -84,7 +87,7 @@ struct EditContactUseCaseTests {
 
         // Act & Assert
         #expect(throws: NSError.self) {
-            try useCase.execute(id: UUID(), nickname: "Alice", publicKey: testKey("pk"))
+            try useCase.execute(contact, nickname: "Alice", publicKey: testKey("pk"))
         }
     }
 
@@ -92,7 +95,8 @@ struct EditContactUseCaseTests {
         // Arrange
         let mockRepository = MockContactRepository()
         let mockGetContactUseCase = MockGetContactUseCase()
-        mockGetContactUseCase.result = Contact(id: UUID(), nickname: "Alice", publicKey: testKey("pk"), createdAt: .now)
+        let contact = Contact(id: UUID(), nickname: "Alice", publicKey: testKey("pk"), createdAt: .now)
+        mockGetContactUseCase.result = contact
         mockRepository.updateError = NSError(domain: "Test", code: -1)
 
         let useCase = EditContactUseCaseImpl(
@@ -102,7 +106,7 @@ struct EditContactUseCaseTests {
 
         // Act & Assert
         #expect(throws: NSError.self) {
-            try useCase.execute(id: UUID(), nickname: "Alice Updated", publicKey: testKey("newKey"))
+            try useCase.execute(contact, nickname: "Alice Updated", publicKey: testKey("newKey"))
         }
     }
 }

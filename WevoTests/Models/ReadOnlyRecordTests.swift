@@ -142,14 +142,13 @@ struct ReadOnlyRecordTests {
 
     @Test func testContactCannotBeEdited() {
         let contacts = MockContactRepository()
-        contacts.fetchByIDResult = Contact(
-            id: UUID(), nickname: "Alice", publicKey: creatorKey, createdAt: .now, isReadOnly: true
-        )
+        let contact = Contact(id: UUID(), nickname: "Alice", publicKey: creatorKey, createdAt: .now, isReadOnly: true)
+        contacts.fetchByIDResult = contact
         let useCase = EditContactUseCaseImpl(
             contactRepository: contacts, getContactUseCase: GetContactUseCaseImpl(contactRepository: contacts)
         )
         #expect(throws: ReadOnlyRecordError.cannotVerify) {
-            try useCase.execute(id: UUID(), nickname: "Bob", publicKey: creatorKey)
+            try useCase.execute(contact, nickname: "Bob", publicKey: creatorKey)
         }
         #expect(!contacts.updateCalled)
     }

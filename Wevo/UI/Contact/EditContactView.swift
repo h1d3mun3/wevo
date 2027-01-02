@@ -84,7 +84,7 @@ struct EditContactView: View {
         )
 
         do {
-            try useCase.execute(id: contact.id, nickname: nickname, publicKey: publicKey)
+            try useCase.execute(contact, nickname: nickname, publicKey: publicKey)
             dismiss()
         } catch {
             Logger.contact.error("Error editing contact: \(error, privacy: .public)")

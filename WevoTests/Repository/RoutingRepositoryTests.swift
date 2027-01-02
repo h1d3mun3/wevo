@@ -255,10 +255,35 @@ struct RoutingRepositoryTests {
         #expect(try contacts.fetchAll().map(\.id) == [old, middle, new])
         #expect(try contacts.fetchAll().map(\.isReadOnly) == [false, true, false])
         #expect(throws: ReadOnlyRecordError.cannotVerify) {
-            try contacts.update(Contact(id: middle, nickname: "Bob", publicKey: "future key", createdAt: createdAt))
+            try contacts.update(Contact(id: middle, nickname: "Bob", publicKey: "future key", createdAt: createdAt, isTagged: true))
         }
         try contacts.delete(contacts.fetch(by: middle))
         #expect(try contacts.fetchAll().map(\.id) == [old, new])
+    }
+
+    /// Sync can bring together one ID that two devices used for different kinds.
+    @Test(arguments: [false, true])
+    func testEditingChangesOnlyTheChosenContact(isTagged: Bool) throws {
+        let id = UUID()
+        container.mainContext.insert(ContactSwiftData(id: id, nickname: "P-256", publicKey: testKey("alice"), createdAt: createdAt))
+        container.mainContext.insert(TaggedContact(
+            id: id, suiteID: "mldsa65-v1", nickname: "ML-DSA", publicKey: Self.mldsaKeys[0], createdAt: createdAt
+        ))
+        try container.mainContext.save()
+        func stored(isTagged: Bool) throws -> Contact {
+            try #require(try contacts.fetchAll().first { $0.isTagged == isTagged })
+        }
+        let chosen = try stored(isTagged: isTagged), other = try stored(isTagged: !isTagged)
+        let getContact = GetContactUseCaseImpl(contactRepository: contacts)
+        #expect(try getContact.execute(chosen).nickname == chosen.nickname)
+
+        try EditContactUseCaseImpl(contactRepository: contacts, getContactUseCase: getContact)
+            .execute(chosen, nickname: "New", publicKey: chosen.publicKey)
+
+        #expect(try getContact.execute(chosen).nickname == "New")
+        #expect(try stored(isTagged: isTagged).publicKey == chosen.publicKey)
+        #expect(try stored(isTagged: !isTagged).nickname == other.nickname)
+        #expect(try stored(isTagged: !isTagged).publicKey == other.publicKey)
     }
 
     @Test func testMLDSAContactIsStoredApart() throws {

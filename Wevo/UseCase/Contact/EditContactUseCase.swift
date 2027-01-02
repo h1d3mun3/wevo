@@ -8,7 +8,7 @@
 import Foundation
 
 protocol EditContactUseCase {
-    func execute(id: UUID, nickname: String, publicKey: String) throws
+    func execute(_ contact: Contact, nickname: String, publicKey: String) throws
 }
 
 struct EditContactUseCaseImpl {
@@ -22,8 +22,8 @@ struct EditContactUseCaseImpl {
 }
 
 extension EditContactUseCaseImpl: EditContactUseCase {
-    func execute(id: UUID, nickname: String, publicKey: String) throws {
-        let contact = try getContactUseCase.execute(id: id)
+    func execute(_ contact: Contact, nickname: String, publicKey: String) throws {
+        let contact = try getContactUseCase.execute(contact)
         guard !contact.isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
 
         // An unchanged key is neither checked nor trimmed: a contact saved before the check existed can
@@ -39,7 +39,8 @@ extension EditContactUseCaseImpl: EditContactUseCase {
             id: contact.id,
             nickname: nickname.trimmingCharacters(in: .whitespacesAndNewlines),
             publicKey: isKeyUnchanged ? contact.publicKey : trimmedPublicKey,
-            createdAt: contact.createdAt
+            createdAt: contact.createdAt,
+            isTagged: contact.isTagged
         )
         try contactRepository.update(updated)
     }

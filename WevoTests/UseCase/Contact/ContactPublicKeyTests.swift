@@ -24,7 +24,7 @@ struct ContactPublicKeyTests {
         repository.fetchByIDResult = contact
         try EditContactUseCaseImpl(
             contactRepository: repository, getContactUseCase: GetContactUseCaseImpl(contactRepository: repository)
-        ).execute(id: contact.id, nickname: nickname, publicKey: publicKey)
+        ).execute(contact, nickname: nickname, publicKey: publicKey)
     }
 
     private func contact(publicKey: String) -> Contact {

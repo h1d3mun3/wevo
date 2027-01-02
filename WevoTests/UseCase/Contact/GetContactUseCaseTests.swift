@@ -11,15 +11,16 @@ import Foundation
 
 struct GetContactUseCaseTests {
 
-    @Test func testReturnsContactForGivenID() throws {
+    @Test func testReturnsTheStoredCopy() throws {
         // Arrange
         let mockRepository = MockContactRepository()
         let contactID = UUID()
+        let known = Contact(id: contactID, nickname: "Old", publicKey: "pk1", createdAt: .now)
         mockRepository.fetchByIDResult = Contact(id: contactID, nickname: "Alice", publicKey: "pk1", createdAt: .now)
         let useCase = GetContactUseCaseImpl(contactRepository: mockRepository)
 
         // Act
-        let result = try useCase.execute(id: contactID)
+        let result = try useCase.execute(known)
 
         // Assert
         #expect(mockRepository.fetchByIDCalledWithID == contactID)
@@ -35,7 +36,7 @@ struct GetContactUseCaseTests {
 
         // Act & Assert
         #expect(throws: NSError.self) {
-            try useCase.execute(id: UUID())
+            try useCase.execute(Contact(id: UUID(), nickname: "Alice", publicKey: "pk1", createdAt: .now))
         }
     }
 }
