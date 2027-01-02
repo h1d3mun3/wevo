@@ -84,7 +84,7 @@ final class TaggedProposeRepository: ProposeRepository {
 
     private func save(orThrow wrap: (Error) -> ProposeRepositoryError) throws {
         do {
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch {
             throw wrap(error)
         }
