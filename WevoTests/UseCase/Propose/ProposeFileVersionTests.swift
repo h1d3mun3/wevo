@@ -100,6 +100,8 @@ struct ProposeFileVersionTests {
             (Self.p256Keys, 2, .versionDoesNotFitKeys),
             ([Self.mldsaKeys[0], Self.mldsaKeys[0]], 2, .creatorIsCounterparty),
             (Self.mldsaKeys, 3, .unknownVersion),
+            // Calls itself ML-DSA, but has P-256 coordinates.
+            ([Self.p256Keys[0], P256KeyVector.jwk.replacingOccurrences(of: #""EC""#, with: #""AKP""#)], 1, .versionDoesNotFitKeys),
         ]
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
