@@ -127,11 +127,13 @@ struct ImportIdentityFromExportUseCaseImpl: ImportIdentityFromExportUseCase {
             )
             return
         }
+        // The same key keeps the spelling that it has here, which the proposes on this device match.
+        let storedSpelling = (existing.p256?.publicKey).flatMap { PublicKeyMaterial($0) == publicKey ? $0 : nil }
         do {
             try keychainRepository.replaceIdentity(
                 id: exportData.id,
                 nickname: exportData.nickname,
-                publicKey: exportData.publicKey,
+                publicKey: storedSpelling ?? exportData.publicKey,
                 privateKey: privateKey
             )
         } catch KeychainError.restoreFailed {

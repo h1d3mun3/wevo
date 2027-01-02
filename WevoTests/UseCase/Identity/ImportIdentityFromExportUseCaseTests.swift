@@ -251,6 +251,21 @@ struct ImportIdentityFromExportUseCaseTests {
         #expect(mockKeychainRepository.replacedPublicKey == publicKey)
     }
 
+    /// Releases store today's spelling when they import, so a file from another device can have that one.
+    @Test("Replacing an identity by one with the same key keeps the stored spelling")
+    func executeKeepsTheStoredSpellingOfTheSameKey() throws {
+        let (export, _) = try Self.makeEncryptedExport(
+            nickname: "New Key", passphrase: "pass1234abcd", privateKey: P256KeyVector.privateKey, publicKey: P256KeyVector.jwk
+        )
+        for stored in P256KeyVector.otherVerifiableSpellings {
+            mockKeychainRepository.getAllIdentitiesResult = [Identity(id: export.id, nickname: "Old Key", publicKey: stored)]
+            try ImportIdentityFromExportUseCaseImpl(keychainRepository: mockKeychainRepository)
+                .execute(exportData: export, passphrase: "pass1234abcd", overwriteConfirmed: true)
+            #expect(mockKeychainRepository.replacedPublicKey == stored)
+            #expect(mockKeychainRepository.replacedNickname == "New Key")
+        }
+    }
+
     @Test("Rejects the public key of another identity, and one that nobody can verify with", arguments: [
         P256KeyVector.otherJWK,
         P256KeyVector.rawBase64,
