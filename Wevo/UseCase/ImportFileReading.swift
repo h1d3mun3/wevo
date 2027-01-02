@@ -28,7 +28,7 @@ enum ImportFileError: Error, LocalizedError {
 }
 
 /// Reads a to-be-imported `.wevo-*` document into memory with an upper size bound, so a malicious
-/// or corrupt file cannot exhaust memory. These documents are only a few KB in practice.
+/// or corrupt file cannot exhaust memory. These documents are only some tens of KB in practice.
 func readImportData(from url: URL, maxBytes: Int = 1_048_576) throws -> Data {
     if let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > maxBytes {
         throw ImportFileError.tooLarge
@@ -51,16 +51,19 @@ private struct ImportVersionHeader: Decodable {
 
 /// Decodes a versioned `.wevo-*` document, checking `version` before anything else: a newer format
 /// may not fit today's structure, and must still be reported as newer rather than as broken.
+///
+/// Whether the content is of the suite that the version stands for is for the caller to check.
 func decodeImportData<T: Decodable>(
     _ type: T.Type,
     from data: Data,
-    supportedVersion: Int,
     decoder: JSONDecoder
 ) throws -> T {
+    let supportedVersions = SignatureSuiteID.allCases.map(\.fileVersion)
     do {
         let version = try JSONDecoder().decode(ImportVersionHeader.self, from: data).version
-        if version > supportedVersion { throw ImportFileError.newerVersion }
-        guard version == supportedVersion else { throw ImportFileError.unreadable }
+        guard supportedVersions.contains(version) else {
+            throw version > supportedVersions.max() ?? 0 ? ImportFileError.newerVersion : .unreadable
+        }
         return try decoder.decode(type, from: data)
     } catch let error as ImportFileError {
         throw error

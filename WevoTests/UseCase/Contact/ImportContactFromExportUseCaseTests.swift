@@ -132,7 +132,8 @@ struct ImportContactFromExportUseCaseTests {
         "not json",
         #"{"publicKey": "key"}"#,
         #"{"version": 0}"#,
-        #"{"version": 1}"#
+        #"{"version": 1}"#,
+        #"{"version": 2}"#
     ])
     func testReadFromFileRejectsBrokenFileAsUnreadable(json: String) throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("contact-\(UUID()).wevo-contact")
@@ -147,7 +148,7 @@ struct ImportContactFromExportUseCaseTests {
 
     @Test func testReadFromFileAsksToUpdateForUndecodableNewerFormat() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("contact-\(UUID()).wevo-contact")
-        try Data(#"{"version": 2, "keys": []}"#.utf8).write(to: url)
+        try Data(#"{"version": 3, "keys": []}"#.utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         let useCase = ImportContactFromExportUseCaseImpl(contactRepository: MockContactRepository())
 

@@ -15,10 +15,8 @@ protocol ExportProposeUseCase {
 struct ExportProposeUseCaseImpl: ExportProposeUseCase {
     func execute(propose: Propose, space: Space) throws -> URL {
         guard !propose.isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
-        // Version 1 files are for P-256 only (Decision 0008), and there is no other one yet (#154).
-        guard !propose.isTagged else { throw SignedMessageLayout.Unsupported.notAvailable }
         let exportData = ProposeExportData(
-            version: 1,
+            version: try propose.fileVersion,
             propose: propose,
             spaceID: space.id,
             spaceName: space.name,

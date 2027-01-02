@@ -150,24 +150,21 @@ struct KeychainSameIDTests {
         #expect(repo.isValidSignature(signature, for: message, publicKey: try (isTagged ? taggedKey : p256Key).publicKey))
     }
 
-    @Test func testExportTakesTheKeyOfTheChosenOne() throws {
+    @Test(arguments: [false, true])
+    func testExportTakesTheKeyOfTheChosenOne(isTagged: Bool) throws {
         defer { try? repo.deleteAllIdentityKeys() }
         try createBoth()
         let passphrase = "correct-horse-battery"
         let useCase = ExportIdentityUseCaseImpl(keychainRepository: repo)
 
-        let url = try useCase.execute(identity: identity(isTagged: false), passphrase: passphrase)
+        let url = try useCase.execute(identity: identity(isTagged: isTagged), passphrase: passphrase)
         defer { try? FileManager.default.removeItem(at: url) }
         let export = try ImportIdentityFromExportUseCaseImpl(keychainRepository: repo).readFromFile(url: url)
+        #expect(export.version == (isTagged ? 2 : 1))
         #expect(try IdentityExportCrypto.decrypt(
             sealed: #require(Data(base64Encoded: export.sealed)), salt: #require(Data(base64Encoded: export.salt)),
             iterations: export.iterations, passphrase: passphrase
-        ) == p256Key.bytes)
-
-        // Its key has no file format yet. The P-256 one must not be written in its place.
-        #expect(throws: PrivateKeyMaterial.UntaggedStorageError.notP256) {
-            try useCase.execute(identity: identity(isTagged: true), passphrase: passphrase)
-        }
+        ) == (isTagged ? taggedKey : p256Key).bytes)
     }
 
     // MARK: - Propose
@@ -232,7 +229,8 @@ struct KeychainSameIDTests {
         }
         // Also without the check in the use case, which ignores a failed read.
         #expect(throws: KeychainError.duplicateItem) {
-            try repo.replaceIdentity(id: id, nickname: "New Key", privateKey: .make(.p256V1))
+            let key = try PrivateKeyMaterial.make(.p256V1)
+            try repo.replaceIdentity(id: id, nickname: "New Key", publicKey: key.publicKey, privateKey: key)
         }
 
         #expect(p256Items.map { try? $0.data(id: id) } == before)

@@ -20,8 +20,17 @@ protocol ContactRepository {
     func create(_ contact: Contact) throws
     func fetchAll() throws -> [Contact]
     func fetch(by id: UUID) throws -> Contact
+    /// The stored copy of `contact`, and never another kind of contact with the same ID.
+    func fetchLatest(of contact: Contact) throws -> Contact
     func update(_ contact: Contact) throws
     func delete(_ contact: Contact) throws
+}
+
+extension ContactRepository {
+    /// A repository of one kind has nothing to tell apart.
+    func fetchLatest(of contact: Contact) throws -> Contact {
+        try fetch(by: contact.id)
+    }
 }
 
 /// Contacts with a P-256 key only, in the model that every release reads. The app uses it through

@@ -70,7 +70,7 @@ struct ContactDetailView: View {
     private func reloadContact() {
         let useCase = GetContactUseCaseImpl(contactRepository: deps.contactRepository)
         do {
-            currentContact = try useCase.execute(id: contact.id)
+            currentContact = try useCase.execute(contact)
         } catch ContactRepositoryError.contactNotFound {
             dismiss()
         } catch {

@@ -51,6 +51,8 @@ enum KeychainError: Error, Equatable {
     case accessControlCreationFailed
     /// A replacement failed, and what it had changed could not be put back.
     case restoreFailed
+    /// The private key under this ID is not the expected one.
+    case anotherPrivateKey
 }
 
 /// A signature that was just made does not belong to the identity it was made for.
@@ -61,7 +63,8 @@ struct OwnSignatureInvalidError: LocalizedError {
 }
 
 protocol KeychainRepository {
-    func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
+    /// Stores `publicKey` as it is spelled. Throws if it does not belong to `privateKey`.
+    func createIdentity(id: UUID, nickname: String, publicKey: String, privateKey: PrivateKeyMaterial) throws
     func getAllIdentities() throws -> [Identity]
     /// The identities with this ID, at most one in each store: sync can bring the two together.
     func getIdentities(id: UUID) throws -> (p256: Identity?, tagged: Identity?)
@@ -69,9 +72,12 @@ protocol KeychainRepository {
     /// Whether a private key is stored under this ID, with or without metadata.
     func hasPrivateKey(id: UUID, isTagged: Bool) throws -> Bool
     /// Overwrites the P-256 identity under this ID. If this throws, the previous one is still there,
-    /// unless the error is `restoreFailed`.
-    func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
+    /// unless the error is `restoreFailed`. The public key is as for `createIdentity`.
+    func replaceIdentity(id: UUID, nickname: String, publicKey: String, privateKey: PrivateKeyMaterial) throws
     func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws
+    /// For a private key of a suite other than P-256 that is stored without its metadata, for example
+    /// because that did not sync. Throws `anotherPrivateKey` if the stored one is not `privateKey`.
+    func addMissingTaggedMetadata(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws
     func deleteAllIdentityKeys() throws
     func migrateKey(id: UUID) throws
@@ -81,6 +87,11 @@ protocol KeychainRepository {
 }
 
 extension KeychainRepository {
+    /// For a new key, whose public key has no spelling yet.
+    func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
+        try createIdentity(id: id, nickname: nickname, publicKey: privateKey.publicKey, privateKey: privateKey)
+    }
+
     /// Anything that cannot be checked counts as invalid.
     func isValidSignature(_ signature: String, for message: Data, publicKey: String) -> Bool {
         (try? verifySignature(signature, for: message, withPublicKeyString: publicKey)) == true
@@ -132,8 +143,8 @@ final class KeychainRepositoryImpl: KeychainRepository {
     // MARK: - Save
     
     /// Create and save a new Identity
-    func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
-        let publicKey = try privateKey.publicKey
+    func createIdentity(id: UUID, nickname: String, publicKey: String, privateKey: PrivateKeyMaterial) throws {
+        try requirePublicKey(publicKey, of: privateKey)
 
         guard privateKey.suiteID == .p256V1 else {
             try createTaggedIdentity(
@@ -160,6 +171,12 @@ final class KeychainRepositoryImpl: KeychainRepository {
         } catch {
             removeAddedMetadata(id: id)
             throw error
+        }
+    }
+
+    private func requirePublicKey(_ publicKey: String, of privateKey: PrivateKeyMaterial) throws {
+        guard PublicKeyMaterial(try privateKey.publicKey) == PublicKeyMaterial(publicKey) else {
+            throw KeychainError.invalidData
         }
     }
 
@@ -193,6 +210,21 @@ final class KeychainRepositoryImpl: KeychainRepository {
             try? deleteItems(in: [taggedPrivateKeyItems.service], id: id)
             throw error
         }
+    }
+
+    func addMissingTaggedMetadata(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
+        let metadata = TaggedMetadata(
+            id: id, nickname: nickname, publicKey: try privateKey.publicKey, suite: privateKey.suiteID.rawValue
+        )
+        try requireNoItem(in: KeychainItems(service: p256MetadataService), id: id)
+        try requireNoItem(in: KeychainItems(service: p256PrivateKeyService), id: id)
+        let data = try taggedPrivateKeyItems.data(id: id)
+        guard let stored = try? JSONDecoder().decode(TaggedPrivateKey.self, from: data),
+              stored.suite == metadata.suite, stored.privateKey == privateKey.bytes else {
+            throw KeychainError.anotherPrivateKey
+        }
+        // Refuses metadata that is there.
+        try taggedMetadataItems.add(try JSONEncoder().encode(metadata), id: id)
     }
 
     /// A key without metadata counts too: its metadata may still have to sync.
@@ -284,8 +316,8 @@ final class KeychainRepositoryImpl: KeychainRepository {
 
     /// Nothing is deleted. A delete would sync to the other devices, and a failed save after it would
     /// leave no key. The items that exist are updated in place, and put back if a later write fails.
-    func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
-        let publicKey = try privateKey.publicKey
+    func replaceIdentity(id: UUID, nickname: String, publicKey: String, privateKey: PrivateKeyMaterial) throws {
+        try requirePublicKey(publicKey, of: privateKey)
         let keyData = try encodedPrivateKey(try privateKey.untaggedP256Bytes)
         let metadataData = try encodedMetadata(id: id, nickname: nickname, publicKey: publicKey)
         try requireNoTaggedItem(id: id)
@@ -300,7 +332,7 @@ final class KeychainRepositoryImpl: KeychainRepository {
         // else succeeded, even if the restore fails too or the app is killed in between.
         let (first, second) = metadata.previous != nil ? (metadata, key) : (key, metadata)
         guard let original = first.previous else {
-            return try createIdentity(id: id, nickname: nickname, privateKey: privateKey)
+            return try createIdentity(id: id, nickname: nickname, publicKey: publicKey, privateKey: privateKey)
         }
 
         try updateItem(first.data, service: first.service, id: id)

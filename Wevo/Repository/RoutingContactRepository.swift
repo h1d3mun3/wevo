@@ -33,17 +33,22 @@ final class RoutingContactRepository: ContactRepository {
         (try p256.fetchAll() + tagged.fetchAll()).sorted { $0.createdAt < $1.createdAt }
     }
 
+    /// The P-256 one if the ID names both kinds. Use `fetchLatest` for a contact that is already known.
     func fetch(by id: UUID) throws -> Contact {
-        try whereStored { try $0.fetch(by: id) }
+        do {
+            return try p256.fetch(by: id)
+        } catch ContactRepositoryError.contactNotFound {
+            return try tagged.fetch(by: id)
+        }
+    }
+
+    func fetchLatest(of contact: Contact) throws -> Contact {
+        try repository(of: contact).fetchLatest(of: contact)
     }
 
     func update(_ contact: Contact) throws {
-        let stored: Contact
-        do {
-            stored = try p256.fetch(by: contact.id)
-        } catch ContactRepositoryError.contactNotFound {
-            return try tagged.update(contact)
-        }
+        guard !contact.isTagged else { return try tagged.update(contact) }
+        let stored = try p256.fetch(by: contact.id)
         // An existing key may be anything (#170), but a new one must be what older versions expect.
         guard contact.publicKey == stored.publicKey || PublicKeyMaterial.isP256Key(contact.publicKey) else {
             throw ContactPublicKeyError.unusable
@@ -51,17 +56,13 @@ final class RoutingContactRepository: ContactRepository {
         try p256.update(contact)
     }
 
-    /// By where it is stored, not by its ID alone: sync can bring together one ID that two devices
-    /// used for different kinds.
     func delete(_ contact: Contact) throws {
-        try (contact.isTagged ? tagged : p256).delete(contact)
+        try repository(of: contact).delete(contact)
     }
 
-    private func whereStored<T>(_ operation: (ContactRepository) throws -> T) throws -> T {
-        do {
-            return try operation(p256)
-        } catch ContactRepositoryError.contactNotFound {
-            return try operation(tagged)
-        }
+    /// By where it is stored, not by its ID alone: sync can bring together one ID that two devices
+    /// used for different kinds.
+    private func repository(of contact: Contact) -> ContactRepository {
+        contact.isTagged ? tagged : p256
     }
 }

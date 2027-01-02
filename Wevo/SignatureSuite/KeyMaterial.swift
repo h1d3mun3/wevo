@@ -6,8 +6,9 @@
 import CryptoKit
 import Foundation
 
-/// A public key and the suite it belongs to.
-nonisolated struct PublicKeyMaterial {
+/// A public key and the suite it belongs to. Two are equal if they are the same key, however it was
+/// spelled.
+nonisolated struct PublicKeyMaterial: Equatable {
     let suiteID: SignatureSuiteID
     let rawBytes: Data
 
@@ -25,12 +26,19 @@ nonisolated struct PublicKeyMaterial {
         return nil
     }
 
-    /// Whether v1 signatures by this key can be verified. The key's suite says so in every spelling
-    /// that releases accept, and it ignores `kty`, so a key that calls itself ML-DSA is refused here.
-    static func isP256Key(_ jwk: String) -> Bool {
+    /// The suite of a key that signatures can be verified with, or nil if it is not one. P-256 takes
+    /// every spelling that releases accept, and it ignores `kty`, so a key with its coordinates that
+    /// calls itself ML-DSA is refused here.
+    static func usableSuiteID(of jwk: String) -> SignatureSuiteID? {
         struct Fields: Decodable { let kty: String }
+        guard let suiteID = PublicKeyMaterial(jwk)?.suiteID else { return nil }
         let keyType = (try? JSONDecoder().decode(Fields.self, from: Data(jwk.utf8)))?.kty
-        return PublicKeyMaterial(jwk)?.suiteID == .p256V1 && keyType != "AKP"
+        return suiteID == .p256V1 && keyType == "AKP" ? nil : suiteID
+    }
+
+    /// Whether v1 signatures by this key can be verified.
+    static func isP256Key(_ jwk: String) -> Bool {
+        usableSuiteID(of: jwk) == .p256V1
     }
 
     /// First 16 bytes (128 bits) of SHA-256 of the raw key, as colon-separated hex.
@@ -71,9 +79,9 @@ nonisolated struct PrivateKeyMaterial: Equatable {
         }
     }
 
-    /// The bytes for a place that has no room for the suite and is read as P-256: the existing
-    /// Keychain service and version 1 identity files. Always use this to write there, so that a key
-    /// of another suite can never be stored as if it were a P-256 key.
+    /// The bytes for the existing Keychain service, which has no room for the suite and is read as
+    /// P-256. Always use this to write there, so that a key of another suite can never be stored as if
+    /// it were a P-256 key.
     var untaggedP256Bytes: Data {
         get throws {
             guard suiteID == .p256V1 else { throw UntaggedStorageError.notP256 }

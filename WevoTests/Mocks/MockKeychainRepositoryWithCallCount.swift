@@ -19,16 +19,16 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
         set { base.verifySignatureError = newValue }
     }
 
-    func createIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
-        try base.createIdentity(id: id, nickname: nickname, privateKey: privateKey)
+    func createIdentity(id: UUID, nickname: String, publicKey: String, privateKey: PrivateKeyMaterial) throws {
+        try base.createIdentity(id: id, nickname: nickname, publicKey: publicKey, privateKey: privateKey)
     }
 
     func hasPrivateKey(id: UUID, isTagged: Bool) throws -> Bool {
         try base.hasPrivateKey(id: id, isTagged: isTagged)
     }
 
-    func replaceIdentity(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
-        try base.replaceIdentity(id: id, nickname: nickname, privateKey: privateKey)
+    func replaceIdentity(id: UUID, nickname: String, publicKey: String, privateKey: PrivateKeyMaterial) throws {
+        try base.replaceIdentity(id: id, nickname: nickname, publicKey: publicKey, privateKey: privateKey)
     }
 
     func getAllIdentities() throws -> [Identity] {
@@ -45,6 +45,10 @@ final class MockKeychainRepositoryWithCallCount: KeychainRepository {
 
     func updateNickname(id: UUID, isTagged: Bool, newNickname: String) throws {
         try base.updateNickname(id: id, isTagged: isTagged, newNickname: newNickname)
+    }
+
+    func addMissingTaggedMetadata(id: UUID, nickname: String, privateKey: PrivateKeyMaterial) throws {
+        try base.addMissingTaggedMetadata(id: id, nickname: nickname, privateKey: privateKey)
     }
 
     func deleteIdentityKey(id: UUID, isTagged: Bool) throws {

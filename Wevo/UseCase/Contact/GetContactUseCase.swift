@@ -8,7 +8,8 @@
 import Foundation
 
 protocol GetContactUseCase {
-    func execute(id: UUID) throws -> Contact
+    /// The stored copy of a contact, which may have been changed since.
+    func execute(_ contact: Contact) throws -> Contact
 }
 
 struct GetContactUseCaseImpl {
@@ -20,7 +21,7 @@ struct GetContactUseCaseImpl {
 }
 
 extension GetContactUseCaseImpl: GetContactUseCase {
-    func execute(id: UUID) throws -> Contact {
-        try contactRepository.fetch(by: id)
+    func execute(_ contact: Contact) throws -> Contact {
+        try contactRepository.fetchLatest(of: contact)
     }
 }

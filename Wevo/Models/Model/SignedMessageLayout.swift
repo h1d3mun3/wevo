@@ -20,7 +20,7 @@ nonisolated enum SignedMessageLayout {
         case mixedSuites
         /// Not allowed from v2 on.
         case creatorIsCounterparty
-        /// The app cannot do this with the layout yet (#154).
+        /// The app cannot do this with the layout.
         case notAvailable
 
         var errorDescription: String? {

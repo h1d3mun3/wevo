@@ -15,15 +15,11 @@ protocol ImportContactFromExportUseCase {
 struct ImportContactFromExportUseCaseImpl: ImportContactFromExportUseCase {
     let contactRepository: ContactRepository
 
-    static let supportedVersion = 1
-
     func readFromFile(url: URL) throws -> ContactExportData {
         let data = try readImportData(from: url)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let export = try decodeImportData(
-            ContactExportData.self, from: data, supportedVersion: Self.supportedVersion, decoder: decoder
-        )
+        let export = try decodeImportData(ContactExportData.self, from: data, decoder: decoder)
         // Validate the untrusted file before it can be stored.
         try requireUsableKey(export)
         return export
@@ -40,8 +36,9 @@ struct ImportContactFromExportUseCaseImpl: ImportContactFromExportUseCase {
         try contactRepository.create(contact)
     }
 
+    /// The version stands for the kind of key (Decision 0008).
     private func requireUsableKey(_ export: ContactExportData) throws {
-        guard PublicKeyMaterial.isP256Key(export.publicKey) else {
+        guard PublicKeyMaterial.usableSuiteID(of: export.publicKey)?.fileVersion == export.version else {
             throw ImportFileError.unreadable
         }
     }

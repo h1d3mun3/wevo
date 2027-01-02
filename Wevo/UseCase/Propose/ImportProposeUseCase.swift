@@ -41,8 +41,6 @@ protocol ImportProposeUseCase {
 }
 
 struct ImportProposeUseCaseImpl {
-    static let supportedVersion = 1
-
     let proposeRepository: ProposeRepository
     let keychainRepository: KeychainRepository
 
@@ -181,8 +179,12 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
             throw DecodingError.dataCorruptedError(in: container, debugDescription: "Cannot parse date: \(string)")
         }
         let exportData = try decodeImportData(
-            ProposeExportData.self, from: jsonData, supportedVersion: Self.supportedVersion, decoder: decoder
+            ProposeExportData.self, from: jsonData, decoder: decoder
         )
+        guard try exportData.propose.fileVersion == exportData.version else {
+            Logger.propose.warning("Import rejected: the version of the file does not fit the propose")
+            throw ImportFileError.unreadable
+        }
         if exportData.propose.signatureVersion == SignedMessageV2.signatureVersion {
             struct File: Decodable { let propose: ReceivedCreatedAt }
             do {
