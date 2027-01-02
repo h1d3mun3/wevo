@@ -93,4 +93,86 @@ struct FailedSaveTests {
             try expectNothingChanged(after: "deleteAll")
         }
     }
+
+    // MARK: - Contact
+
+    @Test(arguments: [false, true])
+    func testContactChangesThatCannotBeSavedAreUndone(isTagged: Bool) throws {
+        func repository(_ context: ModelContext) -> any ContactRepository {
+            isTagged ? TaggedContactRepository(modelContext: context) : ContactRepositoryImpl(modelContext: context)
+        }
+        let keys = isTagged ? Self.mldsaKeys : [testKey("alice"), testKey("bob")]
+        let stored = Contact(id: UUID(), nickname: "Alice", publicKey: keys[0], createdAt: createdAt)
+
+        try withStoreThatCannotSave { context in
+            try repository(context).create(stored)
+        } _: { context in
+            let repository = repository(context)
+            @MainActor func expectNothingChanged(after change: String) throws {
+                #expect(!context.hasChanges, "\(change)")
+                let contacts = try repository.fetchAll()
+                #expect(contacts.map(\.id) == [stored.id], "\(change)")
+                #expect(contacts.map(\.nickname) == ["Alice"], "\(change)")
+                #expect(contacts.map(\.publicKey) == [keys[0]], "\(change)")
+            }
+
+            var error = #expect(throws: ContactRepositoryError.self) {
+                try repository.create(Contact(id: UUID(), nickname: "Bob", publicKey: keys[1], createdAt: createdAt))
+            }
+            guard case .saveError = error else { Issue.record("create: \(String(describing: error))"); return }
+            try expectNothingChanged(after: "create")
+
+            error = #expect(throws: ContactRepositoryError.self) {
+                try repository.update(Contact(id: stored.id, nickname: "Bob", publicKey: keys[1], createdAt: createdAt))
+            }
+            guard case .saveError = error else { Issue.record("update: \(String(describing: error))"); return }
+            try expectNothingChanged(after: "update")
+
+            error = #expect(throws: ContactRepositoryError.self) { try repository.delete(stored) }
+            guard case .deleteError = error else { Issue.record("delete: \(String(describing: error))"); return }
+            try expectNothingChanged(after: "delete")
+        }
+    }
+
+    // MARK: - Space
+
+    private func space(id: UUID = UUID(), name: String) -> Space {
+        Space(
+            id: id, name: name, url: "https://\(name).example", defaultIdentityID: nil,
+            orderIndex: 0, createdAt: createdAt, updatedAt: createdAt
+        )
+    }
+
+    @Test func testSpaceChangesThatCannotBeSavedAreUndone() throws {
+        let stored = space(name: "old")
+
+        try withStoreThatCannotSave { context in
+            try SpaceRepositoryImpl(modelContext: context).create(stored)
+        } _: { context in
+            let repository = SpaceRepositoryImpl(modelContext: context)
+            @MainActor func expectNothingChanged(after change: String) throws {
+                #expect(!context.hasChanges, "\(change)")
+                let spaces = try repository.fetchAll()
+                #expect(spaces.map(\.id) == [stored.id], "\(change)")
+                #expect(spaces.map(\.name) == ["old"], "\(change)")
+                #expect(spaces.map(\.url) == [stored.url], "\(change)")
+            }
+
+            var error = #expect(throws: SpaceRepositoryError.self) { try repository.create(space(name: "new")) }
+            guard case .saveError = error else { Issue.record("create: \(String(describing: error))"); return }
+            try expectNothingChanged(after: "create")
+
+            error = #expect(throws: SpaceRepositoryError.self) { try repository.update(space(id: stored.id, name: "new")) }
+            guard case .saveError = error else { Issue.record("update: \(String(describing: error))"); return }
+            try expectNothingChanged(after: "update")
+
+            error = #expect(throws: SpaceRepositoryError.self) { try repository.delete(by: stored.id) }
+            guard case .deleteError = error else { Issue.record("delete: \(String(describing: error))"); return }
+            try expectNothingChanged(after: "delete")
+
+            error = #expect(throws: SpaceRepositoryError.self) { try repository.deleteAll() }
+            guard case .deleteError = error else { Issue.record("deleteAll: \(String(describing: error))"); return }
+            try expectNothingChanged(after: "deleteAll")
+        }
+    }
 }

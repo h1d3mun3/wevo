@@ -44,7 +44,7 @@ final class SpaceRepositoryImpl: SpaceRepository {
         modelContext.insert(model)
         
         do {
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch {
             throw SpaceRepositoryError.saveError(error)
         }
@@ -109,7 +109,7 @@ final class SpaceRepositoryImpl: SpaceRepository {
             
             SpaceConverter.updateModel(model, with: space)
             
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch let error as SpaceRepositoryError {
             throw error
         } catch {
@@ -134,7 +134,7 @@ final class SpaceRepositoryImpl: SpaceRepository {
             }
             
             modelContext.delete(model)
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch let error as SpaceRepositoryError {
             throw error
         } catch {
@@ -146,7 +146,7 @@ final class SpaceRepositoryImpl: SpaceRepository {
     func deleteAll() throws {
         do {
             try modelContext.delete(model: SpaceSwiftData.self)
-            try modelContext.save()
+            try modelContext.saveOrRollBack()
         } catch {
             throw SpaceRepositoryError.deleteError(error)
         }
