@@ -7,6 +7,12 @@
 
 import Foundation
 
+struct UnusablePublicKeyError: Error, LocalizedError {
+    var errorDescription: String? {
+        "This identity's public key cannot be used, so it was not exported."
+    }
+}
+
 protocol ExportIdentityAsContactUseCase {
     func execute(identity: Identity) throws -> URL
 }
@@ -14,8 +20,10 @@ protocol ExportIdentityAsContactUseCase {
 struct ExportIdentityAsContactUseCaseImpl: ExportIdentityAsContactUseCase {
     func execute(identity: Identity) throws -> URL {
         guard !identity.isReadOnly else { throw ReadOnlyRecordError.cannotVerify }
-        // Only a P-256 identity can have text that is no key. It is written as before.
-        let suiteID = PublicKeyMaterial(identity.publicKey)?.suiteID ?? .p256V1
+        // No import accepts any other key, so no file is written for one.
+        guard let suiteID = PublicKeyMaterial.usableSuiteID(of: identity.publicKey) else {
+            throw UnusablePublicKeyError()
+        }
         let exportData = ContactExportData(
             version: suiteID.fileVersion,
             publicKey: identity.publicKey,
