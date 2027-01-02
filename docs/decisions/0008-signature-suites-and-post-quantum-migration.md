@@ -261,6 +261,9 @@ newline) and canonical JSON (Apple and Linux JSON encoders can produce different
   asks the user to update.
 - New-suite identities can be **exported and imported in the encrypted form** (file
   `version` 2).
+- Version 2 files have the **same fields as version 1**, and no field for the suite: `version` alone
+  names it. In a version 2 identity file, the encrypted private key is the 64-byte representation
+  under "Private keys" above.
 
 ### Release
 
