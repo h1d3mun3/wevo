@@ -71,7 +71,7 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
         // Verify all signatures in the incoming Propose before touching local storage
         try verifyAllSignatures(in: propose)
 
-        if let existing = try? proposeRepository.fetchExisting(for: propose) {
+        if let existing = try fetchExisting(for: propose) {
             // The participants of a Propose are fixed at creation. `verifyAllSignatures` above
             // only proves the incoming signatures are valid *for the keys in the file*; it does
             // NOT prove they belong to the same agreement. Without this guard, an attacker who
@@ -123,6 +123,19 @@ extension ImportProposeUseCaseImpl: ImportProposeUseCase {
             } catch {
                 throw ImportProposeUseCaseError.failedToSave
             }
+        }
+    }
+
+    /// nil only when there is none. If the lookup fails there may be one, and creating the propose
+    /// would skip the checks and the merge above.
+    private func fetchExisting(for propose: Propose) throws -> Propose? {
+        do {
+            return try proposeRepository.fetchExisting(for: propose)
+        } catch ProposeRepositoryError.proposeNotFound {
+            return nil
+        } catch {
+            Logger.propose.error("Import stopped: could not look up the stored propose: \(error, privacy: .public)")
+            throw ImportProposeUseCaseError.failedToSave
         }
     }
 
